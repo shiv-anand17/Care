@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## MediSphere structure
+- Demo data lives in `src/data/mock.ts`; data that changes during a demo goes through the in-memory store in `src/lib/demo-store.ts`. Why: there is no backend yet, and one store lets the patient and doctor previews show the same records.
+- Sign-in is simulated in `src/components/auth/AuthForm.tsx` with rules in `src/lib/auth-schemas.ts`. Why: the user asked for a front-end-only preview; swap in real accounts when a backend is added.
+- Navigation uses TanStack Router file routes (`patient.*.tsx`, `doctor.*.tsx` under layout routes), not React Router. Why: the router is fixed by the stack.
