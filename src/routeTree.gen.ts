@@ -21,8 +21,12 @@ import { Route as PatientIndexRouteImport } from './routes/patient.index'
 import { Route as PatientAccessLogRouteImport } from './routes/patient.access-log'
 import { Route as PatientAppointmentsRouteImport } from './routes/patient.appointments'
 import { Route as PatientDoctorsRouteImport } from './routes/patient.doctors'
+import { Route as PatientHistoryRouteImport } from './routes/patient.history'
+import { Route as PatientLockerRouteImport } from './routes/patient.locker'
+import { Route as PatientRecommendedRouteImport } from './routes/patient.recommended'
 import { Route as PatientRecordsRouteImport } from './routes/patient.records'
 import { Route as PatientRemindersRouteImport } from './routes/patient.reminders'
+import { Route as PatientSummaryRouteImport } from './routes/patient.summary'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -84,6 +88,21 @@ const PatientDoctorsRoute = PatientDoctorsRouteImport.update({
   path: '/doctors',
   getParentRoute: () => PatientRoute,
 } as any)
+const PatientHistoryRoute = PatientHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => PatientRoute,
+} as any)
+const PatientLockerRoute = PatientLockerRouteImport.update({
+  id: '/locker',
+  path: '/locker',
+  getParentRoute: () => PatientRoute,
+} as any)
+const PatientRecommendedRoute = PatientRecommendedRouteImport.update({
+  id: '/recommended',
+  path: '/recommended',
+  getParentRoute: () => PatientRoute,
+} as any)
 const PatientRecordsRoute = PatientRecordsRouteImport.update({
   id: '/records',
   path: '/records',
@@ -92,6 +111,11 @@ const PatientRecordsRoute = PatientRecordsRouteImport.update({
 const PatientRemindersRoute = PatientRemindersRouteImport.update({
   id: '/reminders',
   path: '/reminders',
+  getParentRoute: () => PatientRoute,
+} as any)
+const PatientSummaryRoute = PatientSummaryRouteImport.update({
+  id: '/summary',
+  path: '/summary',
   getParentRoute: () => PatientRoute,
 } as any)
 
@@ -106,8 +130,12 @@ export interface FileRoutesByFullPath {
   '/patient/access-log': typeof PatientAccessLogRoute
   '/patient/appointments': typeof PatientAppointmentsRoute
   '/patient/doctors': typeof PatientDoctorsRoute
+  '/patient/history': typeof PatientHistoryRoute
+  '/patient/locker': typeof PatientLockerRoute
+  '/patient/recommended': typeof PatientRecommendedRoute
   '/patient/records': typeof PatientRecordsRoute
   '/patient/reminders': typeof PatientRemindersRoute
+  '/patient/summary': typeof PatientSummaryRoute
   '/doctor/': typeof DoctorIndexRoute
   '/patient/': typeof PatientIndexRoute
 }
@@ -120,8 +148,12 @@ export interface FileRoutesByTo {
   '/patient/access-log': typeof PatientAccessLogRoute
   '/patient/appointments': typeof PatientAppointmentsRoute
   '/patient/doctors': typeof PatientDoctorsRoute
+  '/patient/history': typeof PatientHistoryRoute
+  '/patient/locker': typeof PatientLockerRoute
+  '/patient/recommended': typeof PatientRecommendedRoute
   '/patient/records': typeof PatientRecordsRoute
   '/patient/reminders': typeof PatientRemindersRoute
+  '/patient/summary': typeof PatientSummaryRoute
   '/doctor': typeof DoctorIndexRoute
   '/patient': typeof PatientIndexRoute
 }
@@ -137,8 +169,12 @@ export interface FileRoutesById {
   '/patient/access-log': typeof PatientAccessLogRoute
   '/patient/appointments': typeof PatientAppointmentsRoute
   '/patient/doctors': typeof PatientDoctorsRoute
+  '/patient/history': typeof PatientHistoryRoute
+  '/patient/locker': typeof PatientLockerRoute
+  '/patient/recommended': typeof PatientRecommendedRoute
   '/patient/records': typeof PatientRecordsRoute
   '/patient/reminders': typeof PatientRemindersRoute
+  '/patient/summary': typeof PatientSummaryRoute
   '/doctor/': typeof DoctorIndexRoute
   '/patient/': typeof PatientIndexRoute
 }
@@ -155,8 +191,12 @@ export interface FileRouteTypes {
     | '/patient/access-log'
     | '/patient/appointments'
     | '/patient/doctors'
+    | '/patient/history'
+    | '/patient/locker'
+    | '/patient/recommended'
     | '/patient/records'
     | '/patient/reminders'
+    | '/patient/summary'
     | '/doctor/'
     | '/patient/'
   fileRoutesByTo: FileRoutesByTo
@@ -169,8 +209,12 @@ export interface FileRouteTypes {
     | '/patient/access-log'
     | '/patient/appointments'
     | '/patient/doctors'
+    | '/patient/history'
+    | '/patient/locker'
+    | '/patient/recommended'
     | '/patient/records'
     | '/patient/reminders'
+    | '/patient/summary'
     | '/doctor'
     | '/patient'
   id:
@@ -185,8 +229,12 @@ export interface FileRouteTypes {
     | '/patient/access-log'
     | '/patient/appointments'
     | '/patient/doctors'
+    | '/patient/history'
+    | '/patient/locker'
+    | '/patient/recommended'
     | '/patient/records'
     | '/patient/reminders'
+    | '/patient/summary'
     | '/doctor/'
     | '/patient/'
   fileRoutesById: FileRoutesById
@@ -284,6 +332,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PatientDoctorsRouteImport
       parentRoute: typeof PatientRoute
     }
+    '/patient/history': {
+      id: '/patient/history'
+      path: '/history'
+      fullPath: '/patient/history'
+      preLoaderRoute: typeof PatientHistoryRouteImport
+      parentRoute: typeof PatientRoute
+    }
+    '/patient/locker': {
+      id: '/patient/locker'
+      path: '/locker'
+      fullPath: '/patient/locker'
+      preLoaderRoute: typeof PatientLockerRouteImport
+      parentRoute: typeof PatientRoute
+    }
+    '/patient/recommended': {
+      id: '/patient/recommended'
+      path: '/recommended'
+      fullPath: '/patient/recommended'
+      preLoaderRoute: typeof PatientRecommendedRouteImport
+      parentRoute: typeof PatientRoute
+    }
     '/patient/records': {
       id: '/patient/records'
       path: '/records'
@@ -296,6 +365,13 @@ declare module '@tanstack/react-router' {
       path: '/reminders'
       fullPath: '/patient/reminders'
       preLoaderRoute: typeof PatientRemindersRouteImport
+      parentRoute: typeof PatientRoute
+    }
+    '/patient/summary': {
+      id: '/patient/summary'
+      path: '/summary'
+      fullPath: '/patient/summary'
+      preLoaderRoute: typeof PatientSummaryRouteImport
       parentRoute: typeof PatientRoute
     }
   }
@@ -322,8 +398,12 @@ interface PatientRouteChildren {
   PatientAccessLogRoute: typeof PatientAccessLogRoute
   PatientAppointmentsRoute: typeof PatientAppointmentsRoute
   PatientDoctorsRoute: typeof PatientDoctorsRoute
+  PatientHistoryRoute: typeof PatientHistoryRoute
+  PatientLockerRoute: typeof PatientLockerRoute
+  PatientRecommendedRoute: typeof PatientRecommendedRoute
   PatientRecordsRoute: typeof PatientRecordsRoute
   PatientRemindersRoute: typeof PatientRemindersRoute
+  PatientSummaryRoute: typeof PatientSummaryRoute
   PatientIndexRoute: typeof PatientIndexRoute
 }
 
@@ -331,8 +411,12 @@ const PatientRouteChildren: PatientRouteChildren = {
   PatientAccessLogRoute: PatientAccessLogRoute,
   PatientAppointmentsRoute: PatientAppointmentsRoute,
   PatientDoctorsRoute: PatientDoctorsRoute,
+  PatientHistoryRoute: PatientHistoryRoute,
+  PatientLockerRoute: PatientLockerRoute,
+  PatientRecommendedRoute: PatientRecommendedRoute,
   PatientRecordsRoute: PatientRecordsRoute,
   PatientRemindersRoute: PatientRemindersRoute,
+  PatientSummaryRoute: PatientSummaryRoute,
   PatientIndexRoute: PatientIndexRoute,
 }
 

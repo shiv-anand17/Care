@@ -1,144 +1,98 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { Building2, CalendarPlus, MapPin, Search } from "lucide-react";
-import { toast } from "sonner";
-import { PageHeader, StatusBadge } from "@/components/dashboard/parts";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Search } from "lucide-react";
+import { PageHeader } from "@/components/dashboard/parts";
+import { BookingDialog } from "@/components/patient/BookingDialog";
+import { EmptyState } from "@/components/patient/DemoNotice";
+import { DoctorCard } from "@/components/patient/DoctorCard";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { nearbyDoctors, type NearbyDoctor } from "@/data/mock";
-import { addAppointment } from "@/lib/demo-store";
 import { pageMeta } from "@/lib/seo";
-import { cn } from "@/lib/utils";
 
-type DoctorSearch = { q?: string };
+type DoctorSearch = { q?: string; spec?: string };
+
+const specialities = [...new Set(nearbyDoctors.map((d) => d.specialization))].sort();
 
 export const Route = createFileRoute("/patient/doctors")({
   validateSearch: (search: Record<string, unknown>): DoctorSearch => {
+    const result: DoctorSearch = {};
     const q = search["q"];
-    return typeof q === "string" && q.trim() ? { q: q.slice(0, 80) } : {};
+    const spec = specialities.find((s) => s === search["spec"]);
+    if (typeof q === "string" && q.trim()) result.q = q.slice(0, 80);
+    if (spec) result.spec = spec;
+    return result;
   },
   head: () => ({
-    meta: pageMeta("Find doctors — Care", "Search nearby doctors and OPDs and book a slot."),
+    meta: pageMeta("Doctor search — Care", "Search doctors by name, speciality, registration number or hospital and book a slot."),
   }),
   component: FindDoctorsPage,
 });
 
 function FindDoctorsPage() {
-  const { q = "" } = Route.useSearch();
+  const { q = "", spec } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const [selected, setSelected] = useState<NearbyDoctor | null>(null);
-  const [slot, setSlot] = useState("");
+  const [booking, setBooking] = useState<NearbyDoctor | null>(null);
+
+  const setSearch = (next: { q: string; spec: string | undefined }) => {
+    const search: DoctorSearch = {};
+    if (next.q) search.q = next.q;
+    if (next.spec) search.spec = next.spec;
+    void navigate({ to: ".", search, replace: true });
+  };
 
   const term = q.trim().toLowerCase();
   const doctors = nearbyDoctors
-    .filter((d) => !term || `${d.name} ${d.specialization} ${d.clinic} ${d.area}`.toLowerCase().includes(term))
+    .filter((d) => !spec || d.specialization === spec)
+    .filter((d) => !term || `${d.name} ${d.specialization} ${d.clinic} ${d.area} ${d.registrationNumber}`.toLowerCase().includes(term))
     .sort((a, b) => a.distanceKm - b.distanceKm);
-
-  const openBooking = (doctor: NearbyDoctor) => {
-    setSelected(doctor);
-    setSlot(doctor.slots[0] ?? "");
-  };
-
-  const confirm = async () => {
-    if (!selected || !slot) return;
-    const [date = slot, time = ""] = slot.split(", ");
-    addAppointment({
-      id: `AP-${Date.now().toString().slice(-5)}`,
-      doctor: selected.name,
-      specialization: selected.specialization,
-      clinic: `${selected.clinic}, ${selected.area}`,
-      date,
-      time,
-      status: "upcoming",
-    });
-    toast.success(`Booked with ${selected.name}`);
-    setSelected(null);
-    await navigate({ to: "/patient/appointments" });
-  };
 
   return (
     <>
-      <PageHeader title="Find Doctors" description="Doctors and OPDs near you, closest first." />
+      <PageHeader title="Doctor Search" description="Find a doctor by name, speciality, registration number or hospital." />
 
-      <div className="relative mb-5">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          aria-label="Search doctors"
-          placeholder="Search by name, speciality or area"
-          value={q}
-          onChange={(event) => {
-            const value = event.target.value;
-            void navigate({ to: ".", search: value ? { q: value } : {}, replace: true });
-          }}
-          className="h-12 bg-card pl-10"
-        />
+      <div className="mb-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_240px]">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            aria-label="Search doctors"
+            placeholder="Name, registration no. or hospital"
+            value={q}
+            onChange={(event) => setSearch({ q: event.target.value, spec })}
+            className="h-11 bg-card pl-10"
+          />
+        </div>
+        <Select value={spec ?? "all"} onValueChange={(value) => setSearch({ q, spec: value === "all" ? undefined : value })}>
+          <SelectTrigger aria-label="Filter by speciality" className="h-11 w-full bg-card">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All specialities</SelectItem>
+            {specialities.map((option) => (
+              <SelectItem key={option} value={option}>{option}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
+      <p className="mb-5 text-sm text-muted-foreground">
+        Not sure who to see?{" "}
+        <Link to="/patient/recommended" className="font-medium text-primary underline-offset-4 hover:underline">
+          See doctors suggested from your medical history
+        </Link>
+      </p>
 
       {doctors.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          No doctors match "{q}". Try another name or speciality.
-        </p>
+        <EmptyState>No doctors match your search. Try another name or speciality.</EmptyState>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
           {doctors.map((doctor) => (
-            <li key={doctor.id} className="flex flex-col rounded-2xl border border-border bg-card p-5 shadow-soft transition-shadow hover:shadow-lift">
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-                <div className="min-w-0">
-                  <h2 className="truncate text-base font-semibold">{doctor.name}</h2>
-                  <p className="text-sm text-primary">{doctor.specialization}</p>
-                </div>
-                {doctor.opd && <StatusBadge tone="teal">OPD</StatusBadge>}
-              </div>
-              <ul className="mt-4 flex-1 space-y-2 text-sm text-muted-foreground">
-                <li className="flex items-center gap-2"><Building2 className="size-4 shrink-0" />{doctor.clinic}</li>
-                <li className="flex items-center gap-2"><MapPin className="size-4 shrink-0" />{doctor.area} · {doctor.distanceKm} km away</li>
-              </ul>
-              <div className="mt-5 flex items-center justify-between gap-3">
-                <p className="min-w-0 text-xs text-muted-foreground">
-                  Next slot <span className="block text-sm font-semibold text-foreground">{doctor.nextSlot}</span>
-                </p>
-                <Button onClick={() => openBooking(doctor)} className="shrink-0">
-                  <CalendarPlus className="size-4" />
-                  Book
-                </Button>
-              </div>
-            </li>
+            <DoctorCard key={doctor.id} doctor={doctor} onBook={setBooking} />
           ))}
         </ul>
       )}
 
-      <Dialog open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Book with {selected?.name}</DialogTitle>
-            <DialogDescription>
-              {selected?.specialization} · {selected?.clinic}. Choose a time.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-2">
-            {(selected?.slots ?? []).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={slot === option}
-                onClick={() => setSlot(option)}
-                className={cn(
-                  "rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors",
-                  slot === option ? "border-primary bg-accent text-accent-foreground" : "border-border hover:bg-secondary",
-                )}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSelected(null)}>Cancel</Button>
-            <Button onClick={confirm}>Confirm booking</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <BookingDialog doctor={booking} onClose={() => setBooking(null)} />
     </>
   );
 }

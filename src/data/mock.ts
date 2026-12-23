@@ -42,6 +42,13 @@ export type NearbyDoctor = {
   nextSlot: string;
   slots: string[];
   opd: boolean;
+  registrationNumber: string;
+  qualifications: string;
+  experienceYears: number;
+  fee: number;
+  verified: boolean;
+  /** Times offered every day in the booking picker. */
+  times: string[];
 };
 
 export type AccessEntry = {
@@ -183,6 +190,12 @@ export const nearbyDoctors: NearbyDoctor[] = [
     nextSlot: "Today, 6:30 PM",
     slots: ["Today, 6:30 PM", "Tomorrow, 10:00 AM", "Tomorrow, 11:30 AM"],
     opd: false,
+    registrationNumber: "MMC-2012-04821",
+    qualifications: "MBBS, MD (General Medicine)",
+    experienceYears: 14,
+    fee: 500,
+    verified: true,
+    times: ["10:00 AM", "11:30 AM", "04:00 PM", "06:30 PM"],
   },
   {
     id: "DR-2",
@@ -194,6 +207,12 @@ export const nearbyDoctors: NearbyDoctor[] = [
     nextSlot: "Tomorrow, 9:00 AM",
     slots: ["Tomorrow, 9:00 AM", "Tomorrow, 4:00 PM", "24 Dec, 10:30 AM"],
     opd: true,
+    registrationNumber: "MMC-2008-01977",
+    qualifications: "MBBS, MD, DM (Cardiology)",
+    experienceYears: 18,
+    fee: 900,
+    verified: true,
+    times: ["09:00 AM", "10:30 AM", "04:00 PM"],
   },
   {
     id: "DR-3",
@@ -205,6 +224,12 @@ export const nearbyDoctors: NearbyDoctor[] = [
     nextSlot: "Tomorrow, 4:15 PM",
     slots: ["Tomorrow, 4:15 PM", "23 Dec, 5:00 PM", "24 Dec, 4:30 PM"],
     opd: false,
+    registrationNumber: "MMC-2015-07334",
+    qualifications: "MBBS, MD (Dermatology)",
+    experienceYears: 11,
+    fee: 700,
+    verified: true,
+    times: ["11:00 AM", "04:15 PM", "05:00 PM"],
   },
   {
     id: "DR-4",
@@ -216,6 +241,12 @@ export const nearbyDoctors: NearbyDoctor[] = [
     nextSlot: "Today, 7:00 PM",
     slots: ["Today, 7:00 PM", "Tomorrow, 12:00 PM", "23 Dec, 9:30 AM"],
     opd: true,
+    registrationNumber: "MMC-2016-08812",
+    qualifications: "MBBS, DCH",
+    experienceYears: 10,
+    fee: 600,
+    verified: true,
+    times: ["09:30 AM", "12:00 PM", "07:00 PM"],
   },
   {
     id: "DR-5",
@@ -227,6 +258,12 @@ export const nearbyDoctors: NearbyDoctor[] = [
     nextSlot: "23 Dec, 5:00 PM",
     slots: ["23 Dec, 5:00 PM", "24 Dec, 11:00 AM", "26 Dec, 5:30 PM"],
     opd: true,
+    registrationNumber: "MMC-2010-03365",
+    qualifications: "MBBS, MD (Pulmonary Medicine)",
+    experienceYears: 16,
+    fee: 800,
+    verified: true,
+    times: ["11:00 AM", "05:00 PM", "05:30 PM"],
   },
   {
     id: "DR-6",
@@ -238,6 +275,12 @@ export const nearbyDoctors: NearbyDoctor[] = [
     nextSlot: "Tomorrow, 1:00 PM",
     slots: ["Tomorrow, 1:00 PM", "23 Dec, 3:00 PM", "24 Dec, 1:30 PM"],
     opd: false,
+    registrationNumber: "MMC-2019-11290",
+    qualifications: "MBBS, MS (Orthopaedics)",
+    experienceYears: 7,
+    fee: 650,
+    verified: false,
+    times: ["01:00 PM", "01:30 PM", "03:00 PM"],
   },
 ];
 

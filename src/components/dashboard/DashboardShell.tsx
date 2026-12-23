@@ -25,7 +25,7 @@ export function DashboardShell({ roleLabel, userName, userDetail, initials, item
   const [open, setOpen] = useState(false);
 
   const nav = (
-    <nav className="flex flex-1 flex-col gap-1" aria-label={`${roleLabel} menu`}>
+    <nav className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1" aria-label={`${roleLabel} menu`}>
       {items.map(({ to, label, icon: Icon, exact }) => (
         <Link
           key={label}
@@ -43,7 +43,7 @@ export function DashboardShell({ roleLabel, userName, userDetail, initials, item
   );
 
   const footer = (
-    <div className="mt-6 border-t border-border pt-4">
+    <div className="mt-4 border-t border-border pt-4">
       <div className="flex items-center gap-3 px-1">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
           {initials}
@@ -65,7 +65,7 @@ export function DashboardShell({ roleLabel, userName, userDetail, initials, item
   return (
     <div className="min-h-screen bg-secondary/60 lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-border bg-card p-5 lg:flex">
-        <Link to="/" aria-label="Care home" className="mb-8 px-1">
+        <Link to="/" aria-label="Care home" className="mb-6 px-1">
           <Logo />
         </Link>
         <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">

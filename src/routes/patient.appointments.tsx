@@ -23,10 +23,10 @@ function AppointmentsPage() {
     <>
       <PageHeader
         title="Appointments"
-        description="Your upcoming visits and the ones you've had."
+        description="Your upcoming visits, and previous ones with their status."
         action={
           <Button asChild>
-            <Link to="/patient/doctors"><Plus className="size-4" />Book new</Link>
+            <Link to="/patient/doctors"><Plus className="size-4" />Book appointment</Link>
           </Button>
         }
       />
@@ -42,7 +42,7 @@ function AppointmentsPage() {
           ))}
         </ul>
       )}
-      <h2 className="mb-3 mt-8 text-base font-semibold">Past</h2>
+      <h2 className="mb-3 mt-8 text-base font-semibold">Previous</h2>
       <ul className="space-y-3">
         {past.map((a) => (
           <AppointmentRow key={a.id} appointment={a} />
