@@ -1,5 +1,5 @@
-import logo from "@/assets/care-logo.png.asset.json";
-import logoLight from "@/assets/care-logo-light.png.asset.json";
+import logo from "@/assets/care-logo-cropped.png";
+import logoLight from "@/assets/care-logo-cropped.png";
 import { brand } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
@@ -9,7 +9,7 @@ type LogoProps = { className?: string; tone?: "default" | "inverted" };
 export function Logo({ className, tone = "default" }: LogoProps) {
   return (
     <img
-      src={tone === "inverted" ? logoLight.url : logo.url}
+      src={tone === "inverted" ? logoLight : logo}
       alt={brand.name}
       width={600}
       height={190}
