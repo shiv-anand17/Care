@@ -11,7 +11,7 @@ import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/patient/")({
   head: () => ({
-    meta: pageMeta("Patient dashboard — MediSphere", "Your UID, next appointment, today's medicines and recent prescriptions."),
+    meta: pageMeta("Patient dashboard — Care", "Your UID, next appointment, today's medicines and recent prescriptions."),
   }),
   component: PatientDashboard,
 });

@@ -7,7 +7,7 @@ import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/patient/reminders")({
   head: () => ({
-    meta: pageMeta("Medicine reminders — MediSphere", "Today's medicines and which doses you've taken."),
+    meta: pageMeta("Medicine reminders — Care", "Today's medicines and which doses you've taken."),
   }),
   component: RemindersPage,
 });

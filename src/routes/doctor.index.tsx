@@ -15,7 +15,7 @@ export const Route = createFileRoute("/doctor/")({
     return typeof uid === "string" && uid ? { uid: uid.slice(0, 12) } : {};
   },
   head: () => ({
-    meta: pageMeta("Doctor dashboard — MediSphere", "Open a patient's record with UID and OTP, then write a prescription."),
+    meta: pageMeta("Doctor dashboard — Care", "Open a patient's record with UID and OTP, then write a prescription."),
   }),
   component: DoctorDashboard,
 });

@@ -1,26 +1,26 @@
-import { FilePlus2, KeyRound, Search, UserPlus } from "lucide-react";
+import { Sparkles, Stethoscope, Upload, UserPlus } from "lucide-react";
 import { SectionHeading } from "./SectionHeading";
 
 const steps = [
   {
     icon: UserPlus,
-    title: "Sign up and get your UID",
-    text: "Create your account and receive a personal Patient UID, like PT-8F3K2A.",
+    title: "Create your account",
+    text: "Sign up as a patient or a doctor. Patients get a personal Patient UID.",
   },
   {
-    icon: Search,
-    title: "Find a doctor or book a slot",
-    text: "Search nearby doctors and OPDs, then book the time that suits you.",
+    icon: Upload,
+    title: "Upload your records",
+    text: "Add reports, scans and prescriptions to your medical locker.",
   },
   {
-    icon: KeyRound,
-    title: "Share UID + OTP with your doctor",
-    text: "At the clinic, tell your doctor your UID and confirm access with a one-time code.",
+    icon: Sparkles,
+    title: "Review your summary",
+    text: "Check and confirm the health summary Care organises from your records.",
   },
   {
-    icon: FilePlus2,
-    title: "Doctor adds prescription and it is saved forever",
-    text: "The prescription lands in your record straight away. No slip to carry or lose.",
+    icon: Stethoscope,
+    title: "Connect with a doctor",
+    text: "Find a doctor, book a slot and share your records with consent.",
   },
 ];
 
@@ -30,7 +30,7 @@ export function HowItWorks() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeading
           eyebrow="How it works"
-          title="Four steps from sign-up to paperless care"
+          title="Four steps from sign-up to connected care"
           description="It takes a couple of minutes to set up, and it works at every visit after that."
         />
         <ol className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

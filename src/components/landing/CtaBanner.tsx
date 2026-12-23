@@ -9,10 +9,10 @@ export function CtaBanner() {
           <div className="absolute -right-16 -top-16 size-56 rounded-full bg-primary-foreground/10" />
           <div className="absolute -bottom-20 -left-10 size-64 rounded-full bg-primary-foreground/10" />
           <div className="relative">
-            <h2 className="text-3xl font-semibold sm:text-4xl">Leave the paper slips at home</h2>
+            <h2 className="text-3xl font-semibold sm:text-4xl">Start your health locker today</h2>
             <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed opacity-90">
-              Get your Patient UID today and walk into your next appointment with your full
-              history ready.
+              Create your account, get your Patient UID and walk into your next appointment
+              with your full history ready.
             </p>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <Button asChild size="lg" variant="secondary" className="h-12 px-6 text-base">
@@ -27,7 +27,7 @@ export function CtaBanner() {
                 className="h-12 border-primary-foreground/40 bg-transparent px-6 text-base text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
               >
                 <Link to="/auth" search={{ role: "doctor", mode: "signup" }}>
-                  I'm a Doctor
+                  Register as a Doctor
                 </Link>
               </Button>
             </div>

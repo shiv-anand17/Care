@@ -9,8 +9,8 @@ export function AuthPanel() {
       <div className="absolute -right-24 -top-24 size-72 rounded-full bg-primary-foreground/10" />
       <div className="absolute -bottom-28 -left-20 size-80 rounded-full bg-primary-foreground/10" />
 
-      <Link to="/" className="relative inline-flex" aria-label="MediSphere home">
-        <Logo tone="inverted" />
+      <Link to="/" className="relative inline-flex" aria-label="Care home">
+        <Logo tone="inverted" className="h-9" />
       </Link>
 
       <div className="relative mx-auto mt-10 hidden w-full max-w-sm lg:block" aria-hidden="true">
@@ -39,10 +39,10 @@ export function AuthPanel() {
 
       <div className="relative mt-6 lg:mt-10">
         <h1 className="text-2xl font-semibold leading-tight sm:text-3xl lg:text-4xl">
-          Your health records, always with you
+          Your Health. Your Records. Your Care.
         </h1>
         <p className="mt-3 max-w-md text-sm leading-relaxed opacity-90 sm:text-base">
-          One secure record shared between you and your doctor. No paper slips to carry.
+          One secure place for your medical history, shared only with the doctors you choose.
         </p>
       </div>
     </aside>

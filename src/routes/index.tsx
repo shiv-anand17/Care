@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { About } from "@/components/landing/About";
 import { CtaBanner } from "@/components/landing/CtaBanner";
 import { Features } from "@/components/landing/Features";
 import { Footer } from "@/components/landing/Footer";
@@ -6,14 +7,15 @@ import { Hero } from "@/components/landing/Hero";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { Navbar } from "@/components/landing/Navbar";
 import { Privacy } from "@/components/landing/Privacy";
-import { Sides } from "@/components/landing/Sides";
+import { Portals } from "@/components/landing/Portals";
+import { brand } from "@/lib/brand";
 import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: pageMeta(
-      "MediSphere — Your health records, always with you",
-      "Find nearby doctors, book appointments and keep every prescription in one secure place. No more paper slips.",
+      "Care — Your Health. Your Records. Your Care.",
+      brand.description,
     ),
   }),
   component: LandingPage,
@@ -25,10 +27,11 @@ function LandingPage() {
       <Navbar />
       <main>
         <Hero />
+        <About />
         <Features />
         <HowItWorks />
         <Privacy />
-        <Sides />
+        <Portals />
         <CtaBanner />
       </main>
       <Footer />

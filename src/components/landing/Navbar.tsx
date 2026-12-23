@@ -5,23 +5,23 @@ import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 
 const links = [
+  { href: "#about", label: "About" },
   { href: "#features", label: "Features" },
   { href: "#how-it-works", label: "How it works" },
-  { href: "#for-doctors", label: "For Doctors" },
-  { href: "#contact", label: "Contact" },
+  { href: "#privacy", label: "Privacy" },
 ];
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border/60 bg-background/85 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-border/70 bg-background/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link to="/" aria-label="MediSphere home">
+        <Link to="/" aria-label="Care home" className="shrink-0">
           <Logo />
         </Link>
 
-        <nav className="hidden items-center gap-8 md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-7 lg:flex" aria-label="Main">
           {links.map((link) => (
             <a
               key={link.href}
@@ -35,12 +35,17 @@ export function Navbar() {
 
         <div className="hidden items-center gap-2 md:flex">
           <Button asChild variant="ghost">
-            <Link to="/auth" search={{ mode: "login" }}>
-              Login
+            <Link to="/auth" search={{ role: "patient", mode: "login" }}>
+              Patient Login
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/auth" search={{ role: "doctor", mode: "login" }}>
+              Doctor Login
             </Link>
           </Button>
           <Button asChild>
-            <Link to="/auth" search={{ mode: "signup" }}>
+            <Link to="/auth" search={{ role: "patient", mode: "signup" }}>
               Get Started
             </Link>
           </Button>
@@ -74,12 +79,17 @@ export function Navbar() {
           </nav>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <Button asChild variant="outline">
-              <Link to="/auth" search={{ mode: "login" }}>
-                Login
+              <Link to="/auth" search={{ role: "patient", mode: "login" }}>
+                Patient Login
               </Link>
             </Button>
-            <Button asChild>
-              <Link to="/auth" search={{ mode: "signup" }}>
+            <Button asChild variant="outline">
+              <Link to="/auth" search={{ role: "doctor", mode: "login" }}>
+                Doctor Login
+              </Link>
+            </Button>
+            <Button asChild className="col-span-2">
+              <Link to="/auth" search={{ role: "patient", mode: "signup" }}>
                 Get Started
               </Link>
             </Button>

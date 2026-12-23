@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Mail } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { brand } from "@/lib/brand";
 
 const linkClass = "text-sm text-muted-foreground transition-colors hover:text-primary";
 
@@ -11,37 +12,40 @@ export function Footer() {
         <div>
           <Logo />
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
-            Patients and doctors connected, with every medical record in one place.
+            {brand.tagline}
           </p>
         </div>
-        <FooterColumn title="Product">
+        <FooterColumn title="Explore">
+          <a href="#about" className={linkClass}>About Care</a>
           <a href="#features" className={linkClass}>Features</a>
           <a href="#how-it-works" className={linkClass}>How it works</a>
           <a href="#privacy" className={linkClass}>Privacy and security</a>
         </FooterColumn>
-        <FooterColumn title="Get started">
+        <FooterColumn title="Patients">
+          <Link to="/auth" search={{ role: "patient", mode: "login" }} className={linkClass}>
+            Patient Login
+          </Link>
           <Link to="/auth" search={{ role: "patient", mode: "signup" }} className={linkClass}>
-            Sign up as a patient
-          </Link>
-          <Link to="/auth" search={{ role: "doctor", mode: "signup" }} className={linkClass}>
-            Join as a doctor
-          </Link>
-          <Link to="/auth" search={{ mode: "login" }} className={linkClass}>
-            Login
+            Create a patient account
           </Link>
         </FooterColumn>
-        <FooterColumn title="Contact">
-          <a href="mailto:hello@medisphere.example" className={`${linkClass} inline-flex items-center gap-2`}>
-            <Mail className="size-4" />
-            hello@medisphere.example
-          </a>
-          <a href="#for-doctors" className={linkClass}>For Doctors</a>
+        <FooterColumn title="Doctors">
+          <Link to="/auth" search={{ role: "doctor", mode: "login" }} className={linkClass}>
+            Doctor Login
+          </Link>
+          <Link to="/auth" search={{ role: "doctor", mode: "signup" }} className={linkClass}>
+            Register as a doctor
+          </Link>
         </FooterColumn>
       </div>
       <div className="border-t border-border">
-        <p className="mx-auto max-w-6xl px-4 py-5 text-xs text-muted-foreground sm:px-6">
-          © 2026 MediSphere. Demo preview with sample data.
-        </p>
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p>© 2026 {brand.name}. Demo preview with sample data.</p>
+          <a href={`mailto:${brand.contactEmail}`} className="inline-flex items-center gap-2 transition-colors hover:text-primary">
+            <Mail className="size-3.5" />
+            {brand.contactEmail}
+          </a>
+        </div>
       </div>
     </footer>
   );

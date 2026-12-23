@@ -65,7 +65,7 @@ export function DashboardShell({ roleLabel, userName, userDetail, initials, item
   return (
     <div className="min-h-screen bg-secondary/60 lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-border bg-card p-5 lg:flex">
-        <Link to="/" aria-label="MediSphere home" className="mb-8 px-1">
+        <Link to="/" aria-label="Care home" className="mb-8 px-1">
           <Logo />
         </Link>
         <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -77,7 +77,7 @@ export function DashboardShell({ roleLabel, userName, userDetail, initials, item
 
       <div className="min-w-0">
         <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-3 border-b border-border bg-card/90 px-4 backdrop-blur-md lg:hidden">
-          <Link to="/" aria-label="MediSphere home">
+          <Link to="/" aria-label="Care home">
             <Logo />
           </Link>
           <Sheet open={open} onOpenChange={setOpen}>

@@ -19,8 +19,8 @@ export const Route = createFileRoute("/auth")({
   },
   head: () => ({
     meta: pageMeta(
-      "Login or sign up — MediSphere",
-      "Log in or create your MediSphere account as a patient or a doctor.",
+      "Login or sign up — Care",
+      "Log in or create your Care account as a patient or a doctor.",
     ),
   }),
   component: AuthPage,
@@ -90,11 +90,11 @@ function AuthPage() {
 
             <div className="mt-6">
               <h2 className="text-xl font-semibold">
-                {mode === "login" ? "Welcome back" : role === "patient" ? "Create your patient account" : "Join as a doctor"}
+                {mode === "login" ? (role === "patient" ? "Patient Login" : "Doctor Login") : role === "patient" ? "Create your patient account" : "Join as a doctor"}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {mode === "login"
-                  ? `Log in to your ${role} account.`
+                  ? `Welcome back. Log in to your ${role} account.`
                   : role === "patient"
                     ? "You'll get your Patient UID right after signing up."
                     : "We verify every doctor before they can open patient records."}

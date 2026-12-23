@@ -1,36 +1,36 @@
-import { BellRing, CalendarCheck, FileHeart, History, KeyRound, MapPin } from "lucide-react";
+import { CalendarCheck, FolderLock, Search, Share2, ShieldCheck, Sparkles } from "lucide-react";
 import { SectionHeading } from "./SectionHeading";
 
 const features = [
   {
-    icon: FileHeart,
-    title: "Digital Health Records",
-    text: "Every visit, diagnosis and prescription in one tidy timeline you can open anywhere.",
+    icon: FolderLock,
+    title: "Digital Medical Locker",
+    text: "Prescriptions, scans and reports in one private place.",
   },
   {
-    icon: MapPin,
-    title: "Find Nearby Doctors and OPDs",
-    text: "See clinics and hospital OPDs around you, sorted by distance and next free slot.",
+    icon: Sparkles,
+    title: "AI Health Summary",
+    text: "Understand your records in plain language. You review and confirm every line.",
+  },
+  {
+    icon: Search,
+    title: "Find Your Doctor",
+    text: "Get optional suggestions, or search for the doctor you already know.",
+  },
+  {
+    icon: Share2,
+    title: "Consent-Based Sharing",
+    text: "Share only what you choose, with an expiry. Revoke access any time.",
   },
   {
     icon: CalendarCheck,
-    title: "Easy Appointment Booking",
-    text: "Pick a doctor, choose a time and you're booked. No phone calls, no queues.",
+    title: "Appointments",
+    text: "Pick a free slot and book in a few taps.",
   },
   {
-    icon: BellRing,
-    title: "Medicine Reminders",
-    text: "Reminders are set from your prescription, so you never miss a dose.",
-  },
-  {
-    icon: KeyRound,
-    title: "Secure UID + OTP Consent Sharing",
-    text: "A doctor sees your records only after you share your UID and confirm with an OTP.",
-  },
-  {
-    icon: History,
-    title: "Prescription History",
-    text: "Look back at what was prescribed, by whom and when — years later, still there.",
+    icon: ShieldCheck,
+    title: "Privacy First",
+    text: "Private storage and an activity log. No access without your consent.",
   },
 ];
 
@@ -40,8 +40,8 @@ export function Features() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeading
           eyebrow="Features"
-          title="Everything your health needs, in one place"
-          description="MediSphere replaces the folder of paper slips with a record that travels with you."
+          title="Everything your health records need, in one place"
+          description="Care replaces the folder of paper reports with a locker that travels with you."
         />
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {features.map(({ icon: Icon, title, text }) => (

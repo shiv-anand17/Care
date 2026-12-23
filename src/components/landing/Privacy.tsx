@@ -38,8 +38,8 @@ export function Privacy() {
             Your records open only when you say so
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-            MediSphere is built around consent. A doctor needs your UID and your OTP to see
-            anything, and you can always check who looked.
+            Care is built around consent. A doctor needs your UID and your OTP to see
+            anything, and you can always check who looked. This preview uses sample data only.
           </p>
         </div>
         <ul className="grid gap-4 sm:grid-cols-2">

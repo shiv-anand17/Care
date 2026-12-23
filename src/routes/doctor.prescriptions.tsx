@@ -8,7 +8,7 @@ import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/doctor/prescriptions")({
   head: () => ({
-    meta: pageMeta("Prescriptions — MediSphere for doctors", "Prescriptions you have written for your patients."),
+    meta: pageMeta("Prescriptions — Care for doctors", "Prescriptions you have written for your patients."),
   }),
   component: DoctorPrescriptionsPage,
 });

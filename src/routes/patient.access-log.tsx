@@ -9,7 +9,7 @@ import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/patient/access-log")({
   head: () => ({
-    meta: pageMeta("Access log — MediSphere", "See which doctors opened your records, and when."),
+    meta: pageMeta("Access log — Care", "See which doctors opened your records, and when."),
   }),
   component: AccessLogPage,
 });

@@ -1,4 +1,4 @@
-# Medisphere
+# Care
 
 Build a responsive, modern website UI (front-end only, use dummy data, no real backend yet) for a healthcare platform called "[medi sphere]". It connects patients and doctors and keeps all medical records in one place, so patients never need to carry paper prescriptions.
 

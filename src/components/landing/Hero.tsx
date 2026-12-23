@@ -1,37 +1,53 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarCheck, Pill, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
+import { ArrowRight, CalendarCheck, Heart, Pill, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { brand } from "@/lib/brand";
 
 export function Hero() {
   return (
     <section className="relative overflow-hidden bg-linear-to-b from-secondary to-background">
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-2 lg:gap-16 lg:py-28">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-accent bg-background px-3 py-1 text-xs font-medium text-secondary-foreground shadow-soft">
-            <ShieldCheck className="size-3.5" />
-            Patients and doctors, one secure record
+          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-secondary-foreground shadow-soft">
+            <Heart className="size-3.5 fill-heart text-heart" />
+            A private health locker built around you
           </p>
-          <h1 className="mt-5 text-4xl font-semibold leading-[1.1] text-foreground sm:text-5xl lg:text-6xl">
-            Your health records, <span className="text-primary">always with you</span>
+          <h1 className="mt-5 text-4xl font-semibold leading-[1.12] text-primary sm:text-5xl lg:text-6xl">
+            Your Health. Your Records. Your Care.
           </h1>
           <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Find nearby doctors faster, book a slot in seconds, and keep every prescription in one
-            place — so you never have to carry a paper slip to the clinic again.
+            {brand.description}
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Button asChild size="lg" className="h-12 px-6 text-base shadow-lift">
               <Link to="/auth" search={{ role: "patient", mode: "signup" }}>
-                <UserRound className="size-5" />
-                I'm a Patient
+                Get Started
+                <ArrowRight className="size-5" />
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
-              <Link to="/auth" search={{ role: "doctor", mode: "signup" }}>
-                <Stethoscope className="size-5" />
-                I'm a Doctor
-              </Link>
+              <a href="#features">Explore Features</a>
             </Button>
           </div>
+          <p className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+            Already have an account?
+            <Link
+              to="/auth"
+              search={{ role: "patient", mode: "login" }}
+              className="inline-flex items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline"
+            >
+              <UserRound className="size-4" />
+              Patient Login
+            </Link>
+            <Link
+              to="/auth"
+              search={{ role: "doctor", mode: "login" }}
+              className="inline-flex items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline"
+            >
+              <Stethoscope className="size-4" />
+              Doctor Login
+            </Link>
+          </p>
         </div>
 
         <HeroPreview />

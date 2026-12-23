@@ -9,7 +9,7 @@ import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/patient/appointments")({
   head: () => ({
-    meta: pageMeta("Appointments — MediSphere", "Your upcoming and past doctor appointments."),
+    meta: pageMeta("Appointments — Care", "Your upcoming and past doctor appointments."),
   }),
   component: AppointmentsPage,
 });

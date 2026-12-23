@@ -19,7 +19,7 @@ export const Route = createFileRoute("/patient/doctors")({
     return typeof q === "string" && q.trim() ? { q: q.slice(0, 80) } : {};
   },
   head: () => ({
-    meta: pageMeta("Find doctors — MediSphere", "Search nearby doctors and OPDs and book a slot."),
+    meta: pageMeta("Find doctors — Care", "Search nearby doctors and OPDs and book a slot."),
   }),
   component: FindDoctorsPage,
 });
