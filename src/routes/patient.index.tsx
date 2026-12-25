@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarCheck, Clock, MapPin } from "lucide-react";
+import { toast } from "sonner";
 import { CopyButton } from "@/components/CopyButton";
 import { PageHeader, Panel } from "@/components/dashboard/parts";
 import { PrescriptionCard } from "@/components/dashboard/PrescriptionCard";
@@ -8,7 +9,12 @@ import { ReminderList } from "@/components/dashboard/ReminderList";
 import { Button } from "@/components/ui/button";
 import type { Prescription } from "@/data/mock";
 import { getPatientRecordsFn } from "@/lib/clinical.server";
-import { useDemoStore } from "@/lib/demo-store";
+import type { AppointmentItem, ReminderItem } from "@/lib/phase4-mappers";
+import {
+  getPatientAppointmentsFn,
+  getPatientRemindersFn,
+  togglePatientReminderFn,
+} from "@/lib/phase4.server";
 import { pageMeta } from "@/lib/seo";
 import { Route as PatientLayoutRoute } from "./patient";
 
@@ -23,15 +29,18 @@ const linkClass = "text-sm font-medium text-primary transition-colors hover:text
 
 function PatientDashboard() {
   const { user } = PatientLayoutRoute.useRouteContext();
-  const { appointments, reminders } = useDemoStore();
+  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+  const [reminders, setReminders] = useState<ReminderItem[]>([]);
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
-  const next = appointments.find((a) => a.status === "upcoming");
 
   useEffect(() => {
     let cancelled = false;
-    getPatientRecordsFn()
-      .then((res) => {
-        if (!cancelled) setPrescriptions(res.prescriptions);
+    Promise.all([getPatientAppointmentsFn(), getPatientRemindersFn(), getPatientRecordsFn()])
+      .then(([appts, rems, recs]) => {
+        if (cancelled) return;
+        setAppointments(appts);
+        setReminders(rems);
+        setPrescriptions(recs.prescriptions);
       })
       .catch(() => undefined);
     return () => {
@@ -39,6 +48,13 @@ function PatientDashboard() {
     };
   }, []);
 
+  const handleToggleReminder = async (id: string, nextTaken: boolean) => {
+    setReminders((prev) => prev.map((r) => (r.id === id ? { ...r, taken: nextTaken } : r)));
+    const res = await togglePatientReminderFn({ data: { id, taken: nextTaken } });
+    if (!res.ok) toast.error("Could not update reminder.");
+  };
+
+  const next = appointments.find((a) => a.status === "upcoming");
   const uid = user.patientProfile?.patientUid ?? "";
 
   return (
@@ -69,10 +85,10 @@ function PatientDashboard() {
         >
           {next ? (
             <div>
-              <p className="text-lg font-semibold">{next.doctor}</p>
+              <p className="text-lg font-semibold">{next.doctorName}</p>
               <p className="text-sm text-muted-foreground">{next.specialization}</p>
               <ul className="mt-4 space-y-2 text-sm">
-                <li className="flex items-center gap-2"><CalendarCheck className="size-4 text-primary" />{next.date}</li>
+                <li className="flex items-center gap-2"><CalendarCheck className="size-4 text-primary" />{next.dateLabel}</li>
                 <li className="flex items-center gap-2"><Clock className="size-4 text-primary" />{next.time}</li>
                 <li className="flex items-center gap-2"><MapPin className="size-4 text-primary" />{next.clinic}</li>
               </ul>
@@ -89,7 +105,7 @@ function PatientDashboard() {
           title="Today's medicine reminders"
           action={<Link to="/patient/reminders" className={linkClass}>Manage</Link>}
         >
-          <ReminderList reminders={reminders} />
+          <ReminderList reminders={reminders} onToggle={(id, taken) => void handleToggleReminder(id, taken)} />
         </Panel>
 
         <Panel

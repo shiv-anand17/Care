@@ -1,30 +1,29 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Search } from "lucide-react";
-import { PageHeader } from "@/components/dashboard/parts";
+import { Loader2, Search } from "lucide-react";
+import { PageHeader, Panel } from "@/components/dashboard/parts";
 import { BookingDialog } from "@/components/patient/BookingDialog";
 import { EmptyState } from "@/components/patient/DemoNotice";
 import { DoctorCard } from "@/components/patient/DoctorCard";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { nearbyDoctors, type NearbyDoctor } from "@/data/mock";
+import type { DirectoryDoctor } from "@/lib/phase4-mappers";
+import { getVerifiedDoctorsFn } from "@/lib/phase4.server";
 import { pageMeta } from "@/lib/seo";
 
 type DoctorSearch = { q?: string; spec?: string };
-
-const specialities = [...new Set(nearbyDoctors.map((d) => d.specialization))].sort();
 
 export const Route = createFileRoute("/patient/doctors")({
   validateSearch: (search: Record<string, unknown>): DoctorSearch => {
     const result: DoctorSearch = {};
     const q = search["q"];
-    const spec = specialities.find((s) => s === search["spec"]);
+    const spec = search["spec"];
     if (typeof q === "string" && q.trim()) result.q = q.slice(0, 80);
-    if (spec) result.spec = spec;
+    if (typeof spec === "string" && spec.trim()) result.spec = spec.slice(0, 80);
     return result;
   },
   head: () => ({
-    meta: pageMeta("Doctor search — Care", "Search doctors by name, speciality, registration number or hospital and book a slot."),
+    meta: pageMeta("Doctor search — Care", "Search verified doctors by name, speciality, registration number or hospital and book a slot."),
   }),
   component: FindDoctorsPage,
 });
@@ -32,7 +31,28 @@ export const Route = createFileRoute("/patient/doctors")({
 function FindDoctorsPage() {
   const { q = "", spec } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const [booking, setBooking] = useState<NearbyDoctor | null>(null);
+  const [allDoctors, setAllDoctors] = useState<DirectoryDoctor[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [booking, setBooking] = useState<DirectoryDoctor | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getVerifiedDoctorsFn()
+      .then((docs) => {
+        if (!cancelled) setAllDoctors(docs);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const specialities = useMemo(
+    () => [...new Set(allDoctors.map((d) => d.specialization))].sort(),
+    [allDoctors],
+  );
 
   const setSearch = (next: { q: string; spec: string | undefined }) => {
     const search: DoctorSearch = {};
@@ -42,14 +62,18 @@ function FindDoctorsPage() {
   };
 
   const term = q.trim().toLowerCase();
-  const doctors = nearbyDoctors
+  const doctors = allDoctors
     .filter((d) => !spec || d.specialization === spec)
-    .filter((d) => !term || `${d.name} ${d.specialization} ${d.clinic} ${d.area} ${d.registrationNumber}`.toLowerCase().includes(term))
-    .sort((a, b) => a.distanceKm - b.distanceKm);
+    .filter((d) =>
+      !term ||
+      `${d.name} ${d.specialization} ${d.clinic} ${d.area} ${d.city} ${d.registrationNumber}`
+        .toLowerCase()
+        .includes(term),
+    );
 
   return (
     <>
-      <PageHeader title="Doctor Search" description="Find a doctor by name, speciality, registration number or hospital." />
+      <PageHeader title="Doctor Search" description="Find verified doctors by name, speciality, registration number or clinic." />
 
       <div className="mb-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_240px]">
         <div className="relative">
@@ -82,8 +106,19 @@ function FindDoctorsPage() {
         </Link>
       </p>
 
-      {doctors.length === 0 ? (
-        <EmptyState>No doctors match your search. Try another name or speciality.</EmptyState>
+      {loading ? (
+        <Panel>
+          <div className="flex h-32 items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin text-primary" />
+            Loading verified doctors…
+          </div>
+        </Panel>
+      ) : doctors.length === 0 ? (
+        <EmptyState>
+          {allDoctors.length === 0
+            ? "No verified doctors are registered yet."
+            : "No doctors match your search. Try another name or speciality."}
+        </EmptyState>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
           {doctors.map((doctor) => (

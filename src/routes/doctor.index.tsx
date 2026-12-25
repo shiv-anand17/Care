@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { PageHeader, Panel, StatusBadge } from "@/components/dashboard/parts";
 import { PatientRecordView } from "@/components/doctor/PatientRecordView";
 import { UidAccessCard, type VerifiedAccessSession } from "@/components/doctor/UidAccessCard";
-import { doctorSchedule } from "@/data/mock";
+import type { AppointmentItem } from "@/lib/phase4-mappers";
+import { getDoctorAppointmentsFn } from "@/lib/phase4.server";
 import { pageMeta } from "@/lib/seo";
 import { Route as DoctorLayoutRoute } from "./doctor";
 
@@ -25,7 +26,19 @@ function DoctorDashboard() {
   const { uid = "" } = Route.useSearch();
   const { user } = DoctorLayoutRoute.useRouteContext();
   const [activeSession, setActiveSession] = useState<VerifiedAccessSession | null>(null);
-  const waiting = doctorSchedule.filter((s) => s.status !== "Done");
+  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getDoctorAppointmentsFn()
+      .then((res) => {
+        if (!cancelled) setAppointments(res.appointments.filter((a) => a.status === "upcoming"));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const spec = user.doctorProfile?.specialization ?? "Doctor";
   const clinic = user.doctorProfile?.clinicName ?? "";
@@ -56,24 +69,30 @@ function DoctorDashboard() {
             }}
           />
           <Panel
-            title="Today's appointments"
+            title="Upcoming appointments"
             action={
               <Link to="/doctor/appointments" className="text-sm font-medium text-primary transition-colors hover:underline">
                 View all
               </Link>
             }
           >
-            <ul className="divide-y divide-border">
-              {waiting.slice(0, 4).map((slot) => (
-                <li key={slot.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 first:pt-0 last:pb-0">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{slot.patient}</p>
-                    <p className="truncate text-xs text-muted-foreground">{slot.time} · {slot.reason}</p>
-                  </div>
-                  <StatusBadge tone={slot.status === "Waiting" ? "amber" : "teal"}>{slot.status}</StatusBadge>
-                </li>
-              ))}
-            </ul>
+            {appointments.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No upcoming appointments.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {appointments.slice(0, 4).map((appt) => (
+                  <li key={appt.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{appt.patientName ?? "Patient"}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {appt.dateLabel} · {appt.time}{appt.reason ? ` · ${appt.reason}` : ""}
+                      </p>
+                    </div>
+                    <StatusBadge tone="teal">Upcoming</StatusBadge>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Panel>
         </div>
       )}

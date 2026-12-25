@@ -6,11 +6,11 @@ import { BookingDialog } from "@/components/patient/BookingDialog";
 import { DemoNotice } from "@/components/patient/DemoNotice";
 import { DoctorCard } from "@/components/patient/DoctorCard";
 import { Button } from "@/components/ui/button";
-import { nearbyDoctors, type NearbyDoctor } from "@/data/mock";
 import type { MedicalHistory } from "@/data/patient-mock";
 import { getPatientHistoryFn } from "@/lib/clinical.server";
 import { emptyHistory } from "@/lib/clinical-mappers";
-import { recommendDoctors } from "@/lib/recommendations";
+import { recommendVerifiedDoctors, type DirectoryDoctor } from "@/lib/phase4-mappers";
+import { getVerifiedDoctorsFn } from "@/lib/phase4.server";
 import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/patient/recommended")({
@@ -22,14 +22,17 @@ export const Route = createFileRoute("/patient/recommended")({
 
 function RecommendedPage() {
   const [history, setHistory] = useState<MedicalHistory>(emptyHistory);
+  const [doctors, setDoctors] = useState<DirectoryDoctor[]>([]);
   const [loading, setLoading] = useState(true);
-  const [booking, setBooking] = useState<NearbyDoctor | null>(null);
+  const [booking, setBooking] = useState<DirectoryDoctor | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    getPatientHistoryFn()
-      .then((res) => {
-        if (!cancelled) setHistory(res.history);
+    Promise.all([getPatientHistoryFn(), getVerifiedDoctorsFn()])
+      .then(([histRes, docsRes]) => {
+        if (cancelled) return;
+        setHistory(histRes.history);
+        setDoctors(docsRes);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -39,15 +42,14 @@ function RecommendedPage() {
     };
   }, []);
 
-  const recommendations = recommendDoctors(history, nearbyDoctors);
+  const recommendations = recommendVerifiedDoctors(history, doctors);
 
   return (
     <>
       <PageHeader title="Recommended Doctors" description="Verified doctors whose speciality matches your medical history." />
       <DemoNotice>
-        Demo only. These suggestions come from simple keyword rules on your medical history, not real AI. They are
-        optional ideas, not a diagnosis.{" "}
-        <Link to="/patient/doctors" search={{}} className="font-semibold underline underline-offset-4">Search for a doctor yourself</Link>
+        These suggestions use simple keyword rules on your recorded medical history, not AI diagnosis.{" "}
+        <Link to="/patient/doctors" search={{}} className="font-semibold underline underline-offset-4">Search all verified doctors</Link>
       </DemoNotice>
 
       {loading ? (

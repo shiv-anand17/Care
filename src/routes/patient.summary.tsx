@@ -15,6 +15,7 @@ import { useDemoStore } from "@/lib/demo-store";
 import { formatDateTime } from "@/lib/format";
 import { buildSummary } from "@/lib/health-summary";
 import { confirmSummary, editSummaryItem, setSummaryDraft } from "@/lib/patient-store";
+import { getPatientPrivacySettingsFn } from "@/lib/phase4.server";
 import { pageMeta } from "@/lib/seo";
 import { Route as PatientLayoutRoute } from "./patient";
 
@@ -27,7 +28,8 @@ export const Route = createFileRoute("/patient/summary")({
 
 function SummaryPage() {
   const { user } = PatientLayoutRoute.useRouteContext();
-  const { summaryDraft, summaryVersions, settings } = useDemoStore();
+  const { summaryDraft, summaryVersions } = useDemoStore();
+  const [allowSummary, setAllowSummary] = useState(true);
   const [history, setHistory] = useState<MedicalHistory>(emptyHistory);
   const [documents, setDocuments] = useState<LockerDocument[]>([]);
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
@@ -36,12 +38,13 @@ function SummaryPage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getPatientHistoryFn(), getPatientDocumentsFn(), getPatientRecordsFn()])
-      .then(([hist, docs, recs]) => {
+    Promise.all([getPatientHistoryFn(), getPatientDocumentsFn(), getPatientRecordsFn(), getPatientPrivacySettingsFn()])
+      .then(([hist, docs, recs, privacy]) => {
         if (cancelled) return;
         setHistory(hist.history);
         setDocuments(docs);
         setPrescriptions(recs.prescriptions);
+        setAllowSummary(privacy.allowSummary);
       })
       .catch(() => undefined);
     return () => {
@@ -81,7 +84,7 @@ function SummaryPage() {
         It is not a real AI analysis and not a medical diagnosis. Always ask a doctor about your health.
       </DemoNotice>
 
-      {!settings.allowSummary ? (
+      {!allowSummary ? (
         <Panel>
           <p className="text-sm text-muted-foreground">
             Health summaries are switched off in your privacy settings.

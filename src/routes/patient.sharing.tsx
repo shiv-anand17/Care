@@ -1,305 +1,250 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { Share2, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { CopyButton } from "@/components/CopyButton";
 import { PageHeader, Panel, StatusBadge } from "@/components/dashboard/parts";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { nearbyDoctors } from "@/data/mock";
-import { useDemoStore } from "@/lib/demo-store";
-import { formatDateTime, newId } from "@/lib/format";
-import { createShare, revokeShare, saveSettings } from "@/lib/patient-store";
+import {
+  getPatientAccessLogFn,
+  revokePatientSessionFn,
+  type PatientAccessSessionItem,
+  type PatientAuditLogItem,
+} from "@/lib/consent.server";
+import { formatDateTime } from "@/lib/format";
+import type { PrivacySettingsState } from "@/lib/phase4-mappers";
+import { getPatientPrivacySettingsFn, updatePatientPrivacySettingsFn } from "@/lib/phase4.server";
 import { pageMeta } from "@/lib/seo";
-import { expiryFrom, expiryOptions, shareStatus } from "@/lib/sharing";
+import { Route as PatientLayoutRoute } from "./patient";
 
 type SharingSearch = { doctor?: string };
-
-const verifiedDoctors = nearbyDoctors.filter((d) => d.verified);
 
 export const Route = createFileRoute("/patient/sharing")({
   validateSearch: (search: Record<string, unknown>): SharingSearch => {
     const doctor = search["doctor"];
-    return typeof doctor === "string" && verifiedDoctors.some((d) => d.id === doctor) ? { doctor } : {};
+    return typeof doctor === "string" && doctor.trim() ? { doctor: doctor.trim() } : {};
   },
   head: () => ({
-    meta: pageMeta("Privacy & sharing — Care", "Control who can view your records and manage your privacy settings."),
+    meta: pageMeta("Privacy & sharing — Care", "Control OTP consent sessions and manage your privacy settings."),
   }),
   component: PatientSharingPage,
 });
 
+function sessionStatus(session: PatientAccessSessionItem, now: number) {
+  if (session.revokedAt) return { label: "Revoked by you", tone: "amber" as const, active: false };
+  if (session.endedAt) return { label: "Ended by doctor", tone: "gray" as const, active: false };
+  if (now >= new Date(session.expiresAt).getTime()) return { label: "Expired", tone: "gray" as const, active: false };
+  return { label: "Active", tone: "green" as const, active: true };
+}
+
 function PatientSharingPage() {
-  const { doctor: initialDoctor } = Route.useSearch();
-  const { documents, summaryVersions, shares, settings, activity } = useDemoStore();
-  const [doctorId, setDoctorId] = useState(initialDoctor ?? verifiedDoctors[0]?.id ?? "");
-  const [hours, setHours] = useState<number>(expiryOptions[0].hours);
-  const [selectedDocs, setSelectedDocs] = useState<string[]>([]);
-  const [includesSummary, setIncludesSummary] = useState(false);
-  const [purpose, setPurpose] = useState("");
+  const { user } = PatientLayoutRoute.useRouteContext();
+  const [settings, setSettings] = useState<PrivacySettingsState>({
+    allowSummary: true,
+    appointmentEmails: true,
+    shareAlerts: true,
+  });
+  const [sessions, setSessions] = useState<PatientAccessSessionItem[]>([]);
+  const [logs, setLogs] = useState<PatientAuditLogItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
+  const load = useCallback(async () => {
+    try {
+      const [privacy, accessData] = await Promise.all([
+        getPatientPrivacySettingsFn(),
+        getPatientAccessLogFn(),
+      ]);
+      setSettings(privacy);
+      setSessions(accessData.sessions);
+      setLogs(accessData.logs);
+      setNow(Date.now());
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    if (initialDoctor) setDoctorId(initialDoctor);
-  }, [initialDoctor]);
+    void load();
+  }, [load]);
 
-  const toggleDoc = (name: string) => {
-    setSelectedDocs((prev) => (prev.includes(name) ? prev.filter((d) => d !== name) : [...prev, name]));
-  };
-
-  const handleShare = (event: FormEvent) => {
-    event.preventDefault();
-    const doc = verifiedDoctors.find((d) => d.id === doctorId);
-    if (!doc) {
-      toast.error("Select a verified doctor.");
+  const updateSetting = async (patch: Partial<PrivacySettingsState>) => {
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    const res = await updatePatientPrivacySettingsFn({ data: next });
+    if (!res.ok) {
+      toast.error(res.error ?? "Could not save privacy setting.");
+      await load();
       return;
     }
-    if (selectedDocs.length === 0 && !includesSummary) {
-      toast.error("Select at least one document or your confirmed health summary.");
-      return;
-    }
-    const created = Date.now();
-    setNow(created);
-    createShare({
-      id: newId("SH"),
-      doctorId: doc.id,
-      doctorName: doc.name,
-      clinic: doc.clinic,
-      documentNames: selectedDocs,
-      includesSummary,
-      purpose: purpose.trim() || "Consultation",
-      createdAt: new Date(created).toISOString(),
-      expiresAt: expiryFrom(created, hours),
-      revokedAt: null,
-    });
-    setSelectedDocs([]);
-    setIncludesSummary(false);
-    setPurpose("");
-    toast.success(`Shared records with ${doc.name}`);
+    toast.success("Privacy setting updated");
   };
+
+  const revoke = async (sessionId: string) => {
+    setRevokingId(sessionId);
+    try {
+      const res = await revokePatientSessionFn({ data: { sessionId } });
+      if (!res.ok) {
+        toast.error("Could not revoke session.");
+        return;
+      }
+      toast.success("Doctor access revoked immediately");
+      await load();
+    } finally {
+      setRevokingId(null);
+    }
+  };
+
+  const uid = user.patientProfile?.patientUid ?? "";
 
   return (
     <>
       <PageHeader
         title="Privacy & Sharing"
-        description="Choose which verified doctors can view your records, and for how long."
+        description="Manage OTP consent sessions and your privacy preferences."
+        action={
+          <Button asChild variant="outline">
+            <Link to="/patient/access-log">Full access log</Link>
+          </Button>
+        }
       />
 
       <div className="mb-5 flex gap-3 rounded-2xl bg-accent p-4 text-sm leading-relaxed text-accent-foreground">
         <ShieldCheck className="mt-0.5 size-5 shrink-0" />
-        <p>Every share expires automatically after the chosen duration, and you can revoke access at any time.</p>
+        <p>
+          Verified doctors can only open your records for 20 minutes after you share your Patient UID and confirm the
+          6-digit OTP sent to your email. You can revoke any active session immediately below.
+        </p>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Panel title="Share records with a doctor">
-          <form onSubmit={handleShare} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="share-doctor">Verified doctor</Label>
-              <Select value={doctorId} onValueChange={setDoctorId}>
-                <SelectTrigger id="share-doctor" className="h-11 w-full">
-                  <SelectValue placeholder="Select doctor" />
-                </SelectTrigger>
-                <SelectContent>
-                  {verifiedDoctors.map((d) => (
-                    <SelectItem key={d.id} value={d.id}>
-                      {d.name} · {d.specialization}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="share-duration">Access duration</Label>
-              <Select value={String(hours)} onValueChange={(v) => setHours(Number(v))}>
-                <SelectTrigger id="share-duration" className="h-11 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {expiryOptions.map((opt) => (
-                    <SelectItem key={opt.hours} value={String(opt.hours)}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Documents to share</Label>
-              {documents.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No documents in your locker yet.</p>
-              ) : (
-                <ul className="max-h-44 space-y-2 overflow-y-auto rounded-xl border border-border p-3">
-                  {documents.map((doc) => (
-                    <li key={doc.id} className="flex items-center gap-2.5">
-                      <Checkbox
-                        id={`share-doc-${doc.id}`}
-                        checked={selectedDocs.includes(doc.name)}
-                        onCheckedChange={() => toggleDoc(doc.name)}
-                      />
-                      <label htmlFor={`share-doc-${doc.id}`} className="min-w-0 flex-1 truncate text-sm">
-                        {doc.name}
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            {summaryVersions.length > 0 && (
-              <div className="flex items-center gap-2.5">
-                <Checkbox
-                  id="share-summary"
-                  checked={includesSummary}
-                  onCheckedChange={(checked) => setIncludesSummary(checked === true)}
-                />
-                <label htmlFor="share-summary" className="text-sm">
-                  Include confirmed health summary (version {summaryVersions[0]?.version})
-                </label>
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label htmlFor="share-purpose">Purpose (optional)</Label>
-              <Input
-                id="share-purpose"
-                value={purpose}
-                maxLength={100}
-                onChange={(e) => setPurpose(e.target.value)}
-                placeholder="e.g. Follow-up consultation"
-                className="h-11"
-              />
-            </div>
-
-            <Button type="submit" className="w-full sm:w-auto">
-              <Share2 className="size-4" />
-              Share selected records
-            </Button>
-          </form>
+      {loading ? (
+        <Panel>
+          <div className="flex h-32 items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin text-primary" />
+            Loading privacy & consent settings…
+          </div>
         </Panel>
+      ) : (
+        <>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Panel title="Share via Patient UID & OTP">
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                During a visit, give your verified doctor your Patient UID. Care emails a 6-digit one-time code to{" "}
+                <span className="font-medium text-foreground">{user.email}</span> for your approval.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary p-4">
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground">Your Patient UID</p>
+                  <p className="mt-1 font-mono text-xl font-semibold tracking-widest text-primary">{uid || "—"}</p>
+                </div>
+                {uid && <CopyButton value={uid} label="Copy UID" />}
+              </div>
+            </Panel>
 
-        <div className="space-y-5">
-          <Panel title="Privacy settings">
-            <ul className="space-y-4">
-              <li className="flex items-center justify-between gap-4">
-                <div>
-                  <Label htmlFor="setting-summary" className="text-sm font-medium">
-                    AI health summaries
-                  </Label>
-                  <p className="text-xs text-muted-foreground">Allow building demo summaries from your records.</p>
-                </div>
-                <Switch
-                  id="setting-summary"
-                  checked={settings.allowSummary}
-                  onCheckedChange={(allowSummary) => {
-                    saveSettings({ ...settings, allowSummary });
-                    toast.success("Privacy setting updated");
-                  }}
-                />
-              </li>
-              <li className="flex items-center justify-between gap-4">
-                <div>
-                  <Label htmlFor="setting-emails" className="text-sm font-medium">
-                    Appointment reminders
-                  </Label>
-                  <p className="text-xs text-muted-foreground">Email updates for upcoming or cancelled visits.</p>
-                </div>
-                <Switch
-                  id="setting-emails"
-                  checked={settings.appointmentEmails}
-                  onCheckedChange={(appointmentEmails) => {
-                    saveSettings({ ...settings, appointmentEmails });
-                    toast.success("Privacy setting updated");
-                  }}
-                />
-              </li>
-              <li className="flex items-center justify-between gap-4">
-                <div>
-                  <Label htmlFor="setting-alerts" className="text-sm font-medium">
-                    Share alerts
-                  </Label>
-                  <p className="text-xs text-muted-foreground">Notify when a doctor views shared records.</p>
-                </div>
-                <Switch
-                  id="setting-alerts"
-                  checked={settings.shareAlerts}
-                  onCheckedChange={(shareAlerts) => {
-                    saveSettings({ ...settings, shareAlerts });
-                    toast.success("Privacy setting updated");
-                  }}
-                />
-              </li>
-            </ul>
+            <Panel title="Privacy settings">
+              <ul className="space-y-4">
+                <li className="flex items-center justify-between gap-4">
+                  <div>
+                    <Label htmlFor="setting-summary" className="text-sm font-medium">
+                      Health summaries
+                    </Label>
+                    <p className="text-xs text-muted-foreground">Allow building structured summaries from your records.</p>
+                  </div>
+                  <Switch
+                    id="setting-summary"
+                    checked={settings.allowSummary}
+                    onCheckedChange={(allowSummary) => void updateSetting({ allowSummary })}
+                  />
+                </li>
+                <li className="flex items-center justify-between gap-4">
+                  <div>
+                    <Label htmlFor="setting-emails" className="text-sm font-medium">
+                      Appointment notifications
+                    </Label>
+                    <p className="text-xs text-muted-foreground">Updates for upcoming or cancelled visits.</p>
+                  </div>
+                  <Switch
+                    id="setting-emails"
+                    checked={settings.appointmentEmails}
+                    onCheckedChange={(appointmentEmails) => void updateSetting({ appointmentEmails })}
+                  />
+                </li>
+                <li className="flex items-center justify-between gap-4">
+                  <div>
+                    <Label htmlFor="setting-alerts" className="text-sm font-medium">
+                      Share alerts
+                    </Label>
+                    <p className="text-xs text-muted-foreground">Log and alert when a doctor accesses your records.</p>
+                  </div>
+                  <Switch
+                    id="setting-alerts"
+                    checked={settings.shareAlerts}
+                    onCheckedChange={(shareAlerts) => void updateSetting({ shareAlerts })}
+                  />
+                </li>
+              </ul>
+            </Panel>
+          </div>
+
+          <Panel title="Active & past consent sessions" className="mt-5">
+            {sessions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No doctor OTP sessions recorded yet.</p>
+            ) : (
+              <ul className="space-y-3">
+                {sessions.map((session) => {
+                  const status = sessionStatus(session, now);
+                  return (
+                    <li key={session.id} className="rounded-xl border border-border p-4">
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold">{session.doctorName}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {[session.specialization, session.clinicName].filter(Boolean).join(" · ")}
+                          </p>
+                        </div>
+                        <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                      </div>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs text-muted-foreground">
+                          Started {formatDateTime(session.startedAt)} · expires {formatDateTime(session.expiresAt)}
+                        </span>
+                        {status.active && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={revokingId === session.id}
+                            onClick={() => void revoke(session.id)}
+                          >
+                            {revokingId === session.id ? "Revoking…" : "Revoke access"}
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </Panel>
 
-          <Panel title="Recent privacy activity">
-            {activity.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No activity recorded yet.</p>
+          <Panel title="Recent privacy activity" className="mt-5">
+            {logs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No audit activity recorded yet.</p>
             ) : (
               <ul className="divide-y divide-border">
-                {activity.slice(0, 6).map((item) => (
-                  <li key={item.id} className="py-2.5 first:pt-0 last:pb-0">
-                    <p className="text-sm">{item.text}</p>
-                    <p className="text-xs text-muted-foreground">{formatDateTime(item.at)}</p>
+                {logs.slice(0, 6).map((item) => (
+                  <li key={item.id} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm">{item.eventType.replace(/_/g, " ")}</p>
+                    <p className="text-xs text-muted-foreground">{formatDateTime(item.createdAt)}</p>
                   </li>
                 ))}
               </ul>
             )}
           </Panel>
-        </div>
-      </div>
-
-      <Panel title="Shared access" className="mt-5">
-        {shares.length === 0 ? (
-          <p className="text-sm text-muted-foreground">You haven't shared any records yet.</p>
-        ) : (
-          <ul className="space-y-3">
-            {shares.map((share) => {
-              const status = shareStatus(share, now);
-              return (
-                <li key={share.id} className="rounded-xl border border-border p-4">
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">{share.doctorName}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {share.clinic} · {share.purpose}
-                      </p>
-                    </div>
-                    <StatusBadge tone={status === "active" ? "green" : status === "expired" ? "gray" : "amber"}>
-                      {status === "active" ? "Active" : status === "expired" ? "Expired" : "Revoked"}
-                    </StatusBadge>
-                  </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Items: {share.documentNames.join(", ") || "None"}
-                    {share.includesSummary ? (share.documentNames.length ? ", Health summary" : "Health summary") : ""}
-                  </p>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-muted-foreground">
-                      Expires {formatDateTime(share.expiresAt)}
-                    </span>
-                    {status === "active" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setNow(Date.now());
-                          revokeShare(share.id);
-                          toast.success(`Revoked ${share.doctorName}'s access`);
-                        }}
-                      >
-                        Revoke access
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Panel>
+        </>
+      )}
     </>
   );
 }
