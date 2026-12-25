@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { CalendarCheck, FileText, LayoutDashboard, Users } from "lucide-react";
+import { CalendarCheck, FileText, LayoutDashboard, UserCog, Users } from "lucide-react";
 import { DashboardShell, type NavItem } from "@/components/dashboard/DashboardShell";
 import { getSessionUserFn } from "@/lib/auth.server";
 import { initialsOf } from "@/lib/format";
@@ -23,6 +23,7 @@ const items: NavItem[] = [
   { to: "/doctor/patients", label: "Patients", icon: Users, exact: false },
   { to: "/doctor/appointments", label: "Appointments", icon: CalendarCheck, exact: false },
   { to: "/doctor/prescriptions", label: "Prescriptions", icon: FileText, exact: false },
+  { to: "/doctor/profile", label: "Profile & Availability", icon: UserCog, exact: false },
 ];
 
 function DoctorLayout() {

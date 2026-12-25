@@ -23,6 +23,11 @@ export type SessionUser = {
     registrationNumber: string;
     clinicName: string;
     city: string;
+    area: string | null;
+    qualifications: string | null;
+    experienceYears: number;
+    fee: number;
+    availableTimes: string[];
     verified: boolean;
   } | null;
 };
@@ -45,8 +50,12 @@ export const getSessionUserFn = createServerFn({ method: "GET" }).handler(
 
     const [{ data: roleRow }, { data: profileRow }] = await Promise.all([
       supabase.from("user_roles").select("role").eq("user_id", user.id).maybeSingle(),
-      supabase.from("profiles").select("full_name, email, phone").eq("id", user.id).maybeSingle(),
+      supabase.from("profiles").select("full_name, email, phone, is_active").eq("id", user.id).maybeSingle(),
     ]);
+
+    if (profileRow?.is_active === false) {
+      return null;
+    }
 
     const role = roleRow?.role as AppRole | undefined;
     if (role !== "patient" && role !== "doctor" && role !== "admin") return null;
@@ -74,7 +83,9 @@ export const getSessionUserFn = createServerFn({ method: "GET" }).handler(
     } else if (role === "doctor") {
       const { data: dp } = await supabase
         .from("doctor_profiles")
-        .select("specialization, registration_number, clinic_name, city, verified")
+        .select(
+          "specialization, registration_number, clinic_name, city, area, qualifications, experience_years, fee, available_times, verified",
+        )
         .eq("user_id", user.id)
         .maybeSingle();
 
@@ -84,6 +95,13 @@ export const getSessionUserFn = createServerFn({ method: "GET" }).handler(
           registrationNumber: dp.registration_number as string,
           clinicName: dp.clinic_name as string,
           city: dp.city as string,
+          area: (dp.area as string | null) ?? null,
+          qualifications: (dp.qualifications as string | null) ?? null,
+          experienceYears: Number(dp.experience_years ?? 0),
+          fee: Number(dp.fee ?? 500),
+          availableTimes: Array.isArray(dp.available_times)
+            ? (dp.available_times as string[])
+            : ["10:00 AM", "11:30 AM", "04:00 PM", "06:30 PM"],
           verified: Boolean(dp.verified),
         };
       }

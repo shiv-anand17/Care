@@ -1,28 +1,32 @@
 import { useCallback, useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { BadgeCheck, Loader2, ShieldAlert } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { BadgeCheck, CalendarCheck, Loader2, ShieldAlert, Users } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Panel, StatusBadge } from "@/components/dashboard/parts";
 import { Button } from "@/components/ui/button";
 import type { AdminDoctorItem } from "@/lib/phase4-mappers";
 import { getAdminDoctorsFn, setDoctorVerificationFn } from "@/lib/phase4.server";
+import type { AdminOverviewStats } from "@/lib/phase5-mappers";
+import { getAdminOverviewFn } from "@/lib/phase5.server";
 import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
-    meta: pageMeta("Admin dashboard — Care", "Review doctor registrations and manage verification status."),
+    meta: pageMeta("Admin dashboard — Care", "Platform overview, doctor verification, and account oversight."),
   }),
   component: AdminDashboard,
 });
 
 function AdminDashboard() {
+  const [stats, setStats] = useState<AdminOverviewStats | null>(null);
   const [doctors, setDoctors] = useState<AdminDoctorItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const rows = await getAdminDoctorsFn();
+      const [overview, rows] = await Promise.all([getAdminOverviewFn(), getAdminDoctorsFn()]);
+      setStats(overview);
       setDoctors(rows);
     } finally {
       setLoading(false);
@@ -55,7 +59,7 @@ function AdminDashboard() {
     <>
       <PageHeader
         title="Admin Portal"
-        description="Review doctor medical registrations and manage verification."
+        description="Platform overview, doctor verification, and administrative oversight."
         action={<StatusBadge tone="green">Admin verified</StatusBadge>}
       />
 
@@ -63,11 +67,54 @@ function AdminDashboard() {
         <Panel>
           <div className="flex h-32 items-center justify-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin text-primary" />
-            Loading doctor registrations…
+            Loading platform overview…
           </div>
         </Panel>
       ) : (
         <div className="space-y-6">
+          {stats && (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Panel>
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Patients</p>
+                <p className="mt-2 text-3xl font-semibold">{stats.totalPatients}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {stats.activeAccounts} active · {stats.suspendedAccounts} suspended total
+                </p>
+              </Panel>
+              <Panel>
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Doctors</p>
+                <p className="mt-2 text-3xl font-semibold">{stats.totalDoctors}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {stats.verifiedDoctors} verified · {stats.pendingDoctors} pending
+                </p>
+              </Panel>
+              <Panel>
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Appointments</p>
+                <p className="mt-2 text-3xl font-semibold">{stats.totalAppointments}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {stats.upcomingAppointments} upcoming · {stats.completedAppointments} completed
+                </p>
+              </Panel>
+              <Panel>
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Quick links</p>
+                <div className="mt-3 flex flex-col gap-2">
+                  <Button asChild variant="outline" size="sm" className="justify-start">
+                    <Link to="/admin/users">
+                      <Users className="size-4" />
+                      User Management
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm" className="justify-start">
+                    <Link to="/admin/appointments">
+                      <CalendarCheck className="size-4" />
+                      Appointments
+                    </Link>
+                  </Button>
+                </div>
+              </Panel>
+            </div>
+          )}
+
           <Panel title={`Pending verification (${pending.length})`}>
             {pending.length === 0 ? (
               <p className="text-sm text-muted-foreground">No doctor registrations awaiting verification.</p>

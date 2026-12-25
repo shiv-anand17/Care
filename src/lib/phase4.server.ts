@@ -309,6 +309,16 @@ export const setDoctorVerificationFn = createServerFn({ method: "POST" })
       .eq("user_id", data.doctorUserId);
 
     if (error) return { ok: false, error: error.message };
+
+    const admin = getSupabaseAdminClient();
+    await admin.from("access_audit_logs").insert({
+      patient_id: null,
+      doctor_id: data.doctorUserId,
+      actor_id: user.id,
+      event_type: data.verified ? "doctor_verified" : "doctor_unverified",
+      metadata: { doctor_user_id: data.doctorUserId },
+    });
+
     return { ok: true };
   });
 
