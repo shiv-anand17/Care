@@ -1,21 +1,23 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { BadgeCheck, Clock, Loader2 } from "lucide-react";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { BadgeCheck, Clock, Loader2, MailCheck } from "lucide-react";
 import { toast } from "sonner";
 import type { z } from "zod";
 import { CopyButton } from "@/components/CopyButton";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { specializations } from "@/data/mock";
+import { getSessionUserFn } from "@/lib/auth.server";
 import {
   doctorSignupSchema,
-  generatePatientUid,
   loginSchema,
   patientSignupSchema,
   validate,
   type FormErrors,
   type FormValues,
 } from "@/lib/auth-schemas";
+import { registerPatient } from "@/lib/patient-store";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { FormField, type FieldConfig } from "./FormField";
 
 export type AuthRole = "patient" | "doctor";
@@ -54,13 +56,17 @@ function formFor(role: AuthRole, mode: AuthMode): { fields: FieldConfig[]; schem
     : { fields: doctorSignupFields, schema: doctorSignupSchema };
 }
 
-type Success = { kind: "patient"; uid: string } | { kind: "doctor" };
+type Success =
+  | { kind: "patient"; uid: string }
+  | { kind: "doctor" }
+  | { kind: "confirm-email"; email: string };
 
 type AuthFormProps = { role: AuthRole; mode: AuthMode };
 
 /** The form for one role and mode. Remount it (with a key) when either changes. */
 export function AuthForm({ role, mode }: AuthFormProps) {
   const navigate = useNavigate();
+  const router = useRouter();
   const { fields, schema } = formFor(role, mode);
   const [values, setValues] = useState<FormValues>({});
   const [errors, setErrors] = useState<FormErrors>({});
@@ -77,6 +83,25 @@ export function AuthForm({ role, mode }: AuthFormProps) {
     });
   };
 
+  const handleForgotPassword = async () => {
+    const email = (values["email"] ?? "").trim();
+    if (!email) {
+      toast.info("Enter your email address first, then click Forgot password.");
+      return;
+    }
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const { error } = await supabase.auth.resetPasswordForEmail(email);
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      toast.success("If an account exists for that email, a reset link has been sent.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not request password reset.");
+    }
+  };
+
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const filled: FormValues = {};
@@ -88,21 +113,109 @@ export function AuthForm({ role, mode }: AuthFormProps) {
     if (Object.keys(found).length > 0) return;
 
     setLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    setLoading(false);
+    try {
+      const supabase = getSupabaseBrowserClient();
 
-    if (mode === "login") {
-      toast.success("Welcome back");
-      await navigate({ to: role === "patient" ? "/patient" : "/doctor" });
-    } else if (role === "patient") {
-      setSuccess({ kind: "patient", uid: generatePatientUid() });
-    } else {
-      setSuccess({ kind: "doctor" });
+      if (mode === "login") {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: (filled["email"] ?? "").trim(),
+          password: filled["password"] ?? "",
+        });
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
+
+        const sessionUser = await getSessionUserFn();
+        if (!sessionUser) {
+          await supabase.auth.signOut();
+          toast.error("Account profile or role is missing. Contact support.");
+          return;
+        }
+
+        await router.invalidate();
+        if (sessionUser.role !== role && sessionUser.role !== "admin") {
+          toast.info(`Signed in as ${sessionUser.role}. Redirecting to your portal.`);
+        } else {
+          toast.success("Welcome back");
+        }
+
+        const target =
+          sessionUser.role === "admin"
+            ? "/admin"
+            : sessionUser.role === "doctor"
+              ? "/doctor"
+              : "/patient";
+        await navigate({ to: target });
+        return;
+      }
+
+      const email = (filled["email"] ?? "").trim();
+      const password = filled["password"] ?? "";
+      const metadata =
+        role === "patient"
+          ? {
+              role: "patient",
+              full_name: (filled["fullName"] ?? "").trim(),
+              phone: (filled["phone"] ?? "").trim(),
+              age: (filled["age"] ?? "").trim(),
+              gender: (filled["gender"] ?? "").trim(),
+            }
+          : {
+              role: "doctor",
+              full_name: (filled["fullName"] ?? "").trim(),
+              phone: (filled["phone"] ?? "").trim(),
+              specialization: (filled["specialization"] ?? "").trim(),
+              registration_number: (filled["registrationNumber"] ?? "").trim(),
+              clinic: (filled["clinic"] ?? "").trim(),
+              city: (filled["city"] ?? "").trim(),
+            };
+
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: metadata },
+      });
+
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+
+      if (!data.session) {
+        setSuccess({ kind: "confirm-email", email });
+        return;
+      }
+
+      const sessionUser = await getSessionUserFn();
+      await router.invalidate();
+
+      if (role === "patient") {
+        const uid = sessionUser?.patientProfile?.patientUid ?? "";
+        if (uid) {
+          registerPatient({
+            uid,
+            name: sessionUser?.fullName ?? (filled["fullName"] ?? "").trim(),
+            email,
+            phone: (filled["phone"] ?? "").trim(),
+            age: (filled["age"] ?? "").trim(),
+            gender: (filled["gender"] ?? "").trim(),
+          });
+        }
+        setSuccess({ kind: "patient", uid: uid || "Check dashboard" });
+      } else {
+        setSuccess({ kind: "doctor" });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Authentication failed.");
+    } finally {
+      setLoading(false);
     }
   };
 
   if (success?.kind === "patient") return <PatientSuccess uid={success.uid} />;
   if (success?.kind === "doctor") return <DoctorPending />;
+  if (success?.kind === "confirm-email") return <ConfirmEmailPending email={success.email} />;
 
   const submitLabel = mode === "login" ? "Login" : role === "patient" ? "Create patient account" : "Create doctor account";
 
@@ -124,7 +237,7 @@ export function AuthForm({ role, mode }: AuthFormProps) {
         <div className="flex justify-end">
           <button
             type="button"
-            onClick={() => toast.info("Demo only: a reset link would be emailed to you.")}
+            onClick={() => void handleForgotPassword()}
             className="text-sm font-medium text-primary transition-colors hover:text-primary-deep hover:underline"
           >
             Forgot password?
@@ -204,6 +317,24 @@ function DoctorPending() {
         <Link to="/doctor">Explore the doctor dashboard</Link>
       </Button>
       <Button asChild variant="ghost" className="mt-2 w-full">
+        <Link to="/">Back to home</Link>
+      </Button>
+    </div>
+  );
+}
+
+function ConfirmEmailPending({ email }: { email: string }) {
+  return (
+    <div className="text-center">
+      <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-accent text-accent-foreground">
+        <MailCheck className="size-8" />
+      </span>
+      <h2 className="mt-5 text-2xl font-semibold">Confirm your email</h2>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+        We sent a confirmation link to <span className="font-medium text-foreground">{email}</span>.
+        Confirm your email address, then log in to access your portal.
+      </p>
+      <Button asChild variant="outline" className="mt-6 w-full">
         <Link to="/">Back to home</Link>
       </Button>
     </div>

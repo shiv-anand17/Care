@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { Link, type LinkProps } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter, type LinkProps } from "@tanstack/react-router";
 import { LogOut, Menu, type LucideIcon } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { signOutServerFn } from "@/lib/auth.server";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type NavItem = { to: NonNullable<LinkProps["to"]>; label: string; icon: LucideIcon; exact: boolean };
 
@@ -23,6 +25,22 @@ const activeClass =
 
 export function DashboardShell({ roleLabel, userName, userDetail, initials, items, children }: DashboardShellProps) {
   const [open, setOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const navigate = useNavigate();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    setSigningOut(true);
+    try {
+      await getSupabaseBrowserClient().auth.signOut().catch(() => undefined);
+      await signOutServerFn().catch(() => undefined);
+      await router.invalidate();
+    } finally {
+      setSigningOut(false);
+      setOpen(false);
+      await navigate({ to: "/" });
+    }
+  };
 
   const nav = (
     <nav className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1" aria-label={`${roleLabel} menu`}>
@@ -53,11 +71,15 @@ export function DashboardShell({ roleLabel, userName, userDetail, initials, item
           <p className="truncate text-xs text-muted-foreground">{userDetail}</p>
         </div>
       </div>
-      <Button asChild variant="ghost" className="mt-3 w-full justify-start text-muted-foreground">
-        <Link to="/">
-          <LogOut className="size-4" />
-          Log out
-        </Link>
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={signingOut}
+        onClick={() => void handleLogout()}
+        className="mt-3 w-full justify-start text-muted-foreground"
+      >
+        <LogOut className="size-4" />
+        {signingOut ? "Logging out…" : "Log out"}
       </Button>
     </div>
   );

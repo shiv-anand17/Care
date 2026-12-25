@@ -6,30 +6,58 @@ import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import { PATIENT_UID_PATTERN } from "@/lib/auth-schemas";
+import { requestPatientAccessFn, verifyPatientOtpFn } from "@/lib/consent.server";
 
-type UidAccessCardProps = { initialUid: string; onVerified: (uid: string) => void };
+export type VerifiedAccessSession = {
+  uid: string;
+  sessionId: string;
+  expiresAt: string;
+};
 
-/** "Enter Patient UID" box. A valid UID opens the 6-digit OTP dialog. */
+type UidAccessCardProps = {
+  initialUid: string;
+  onVerified: (session: VerifiedAccessSession) => void;
+};
+
+/** "Enter Patient UID" box. Sends a server-generated OTP to the patient and verifies it server-side. */
 export function UidAccessCard({ initialUid, onVerified }: UidAccessCardProps) {
   const [uid, setUid] = useState(initialUid);
   const [error, setError] = useState("");
+  const [requesting, setRequesting] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [requestId, setRequestId] = useState("");
+  const [maskedEmail, setMaskedEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [otpError, setOtpError] = useState("");
   const [verifying, setVerifying] = useState(false);
 
-  const requestAccess = (event: FormEvent) => {
+  const requestAccess = async (event: FormEvent) => {
     event.preventDefault();
     const cleaned = uid.trim().toUpperCase();
     if (!PATIENT_UID_PATTERN.test(cleaned)) {
       setError("Enter a UID like PT-8F3K2A");
       return;
     }
-    setUid(cleaned);
+
+    setRequesting(true);
     setError("");
-    setOtp("");
-    setOtpError("");
-    setDialogOpen(true);
+    try {
+      const result = await requestPatientAccessFn({ data: { patientUid: cleaned } });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setUid(cleaned);
+      setRequestId(result.requestId);
+      setMaskedEmail(result.maskedEmail);
+      setOtp("");
+      setOtpError("");
+      setDialogOpen(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not request access.");
+    } finally {
+      setRequesting(false);
+    }
   };
 
   const verify = async () => {
@@ -38,10 +66,24 @@ export function UidAccessCard({ initialUid, onVerified }: UidAccessCardProps) {
       return;
     }
     setVerifying(true);
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    setVerifying(false);
-    setDialogOpen(false);
-    onVerified(uid);
+    setOtpError("");
+    try {
+      const result = await verifyPatientOtpFn({ data: { requestId, otp } });
+      if (!result.ok) {
+        setOtpError(result.error);
+        return;
+      }
+      setDialogOpen(false);
+      onVerified({
+        uid,
+        sessionId: result.sessionId,
+        expiresAt: result.expiresAt,
+      });
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : "OTP verification failed.");
+    } finally {
+      setVerifying(false);
+    }
   };
 
   return (
@@ -52,10 +94,10 @@ export function UidAccessCard({ initialUid, onVerified }: UidAccessCardProps) {
         </span>
         <div>
           <h2 className="text-lg font-semibold">Enter Patient UID</h2>
-          <p className="text-sm opacity-90">The patient confirms with an OTP before you see anything.</p>
+          <p className="text-sm opacity-90">The patient confirms with a 6-digit OTP before you see anything.</p>
         </div>
       </div>
-      <form onSubmit={requestAccess} noValidate className="mt-5">
+      <form onSubmit={(e) => void requestAccess(e)} noValidate className="mt-5">
         <Label htmlFor="patient-uid" className="sr-only">Patient UID</Label>
         <div className="flex flex-col gap-3 sm:flex-row">
           <Input
@@ -70,14 +112,15 @@ export function UidAccessCard({ initialUid, onVerified }: UidAccessCardProps) {
             aria-invalid={Boolean(error)}
             className="h-12 border-transparent bg-primary-foreground font-mono text-base uppercase tracking-widest text-foreground placeholder:normal-case placeholder:tracking-normal"
           />
-          <Button type="submit" variant="secondary" className="h-12 shrink-0 px-6">
-            Request access
+          <Button type="submit" variant="secondary" disabled={requesting} className="h-12 shrink-0 px-6">
+            {requesting && <Loader2 className="size-4 animate-spin" />}
+            {requesting ? "Sending OTP…" : "Request access"}
           </Button>
         </div>
         {error ? (
           <p role="alert" className="mt-2 text-sm font-medium">{error}</p>
         ) : (
-          <p className="mt-2 text-xs opacity-80">Demo: try PT-8F3K2A</p>
+          <p className="mt-2 text-xs opacity-80">Access is granted for 20 minutes after patient OTP approval.</p>
         )}
       </form>
 
@@ -89,7 +132,8 @@ export function UidAccessCard({ initialUid, onVerified }: UidAccessCardProps) {
             </span>
             <DialogTitle>Enter the patient's OTP</DialogTitle>
             <DialogDescription>
-              We sent a 6-digit code to the patient with UID <span className="font-mono font-semibold text-foreground">{uid}</span>. Ask them to read it to you.
+              We sent a 6-digit code to <span className="font-semibold text-foreground">{maskedEmail}</span> for UID{" "}
+              <span className="font-mono font-semibold text-foreground">{uid}</span>. Ask the patient to read it to you.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-2 py-2">
@@ -111,12 +155,12 @@ export function UidAccessCard({ initialUid, onVerified }: UidAccessCardProps) {
             {otpError ? (
               <p role="alert" className="text-xs font-medium text-destructive">{otpError}</p>
             ) : (
-              <p className="text-xs text-muted-foreground">Demo: any 6 digits will work.</p>
+              <p className="text-xs text-muted-foreground">Code expires in 10 minutes.</p>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-            <Button onClick={verify} disabled={verifying}>
+            <Button onClick={() => void verify()} disabled={verifying}>
               {verifying && <Loader2 className="size-4 animate-spin" />}
               {verifying ? "Verifying…" : "Verify and open record"}
             </Button>

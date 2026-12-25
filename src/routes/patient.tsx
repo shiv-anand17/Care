@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, useHydrated } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useHydrated } from "@tanstack/react-router";
 import {
   BellRing,
   CalendarCheck,
@@ -13,10 +13,21 @@ import {
   Wand2,
 } from "lucide-react";
 import { DashboardShell, type NavItem } from "@/components/dashboard/DashboardShell";
+import { getSessionUserFn } from "@/lib/auth.server";
 import { useDemoStore } from "@/lib/demo-store";
 import { initialsOf } from "@/lib/format";
 
 export const Route = createFileRoute("/patient")({
+  beforeLoad: async () => {
+    const user = await getSessionUserFn();
+    if (!user) {
+      throw redirect({ to: "/auth", search: { role: "patient", mode: "login" } });
+    }
+    if (user.role !== "patient") {
+      throw redirect({ to: user.role === "doctor" ? "/doctor" : "/admin" });
+    }
+    return { user };
+  },
   component: PatientLayout,
 });
 
@@ -35,16 +46,19 @@ const items: NavItem[] = [
 ];
 
 function PatientLayout() {
+  const { user } = Route.useRouteContext();
   const { profile } = useDemoStore();
   // The portal reads data saved in this browser, so its pages render once the browser has taken over.
   const hydrated = useHydrated();
+  const displayName = user.fullName || profile.name;
+  const displayUid = user.patientProfile?.patientUid ?? profile.uid;
 
   return (
     <DashboardShell
       roleLabel="Patient"
-      userName={profile.name}
-      userDetail={profile.uid}
-      initials={initialsOf(profile.name)}
+      userName={displayName}
+      userDetail={displayUid}
+      initials={initialsOf(displayName)}
       items={items}
     >
       {hydrated ? (

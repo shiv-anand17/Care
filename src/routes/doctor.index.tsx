@@ -3,9 +3,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { PageHeader, Panel, StatusBadge } from "@/components/dashboard/parts";
 import { PatientRecordView } from "@/components/doctor/PatientRecordView";
-import { UidAccessCard } from "@/components/doctor/UidAccessCard";
-import { doctorProfile, doctorSchedule } from "@/data/mock";
+import { UidAccessCard, type VerifiedAccessSession } from "@/components/doctor/UidAccessCard";
+import { doctorSchedule } from "@/data/mock";
 import { pageMeta } from "@/lib/seo";
+import { Route as DoctorLayoutRoute } from "./doctor";
 
 type DoctorSearch = { uid?: string };
 
@@ -22,26 +23,36 @@ export const Route = createFileRoute("/doctor/")({
 
 function DoctorDashboard() {
   const { uid = "" } = Route.useSearch();
-  const [openUid, setOpenUid] = useState<string | null>(null);
+  const { user } = DoctorLayoutRoute.useRouteContext();
+  const [activeSession, setActiveSession] = useState<VerifiedAccessSession | null>(null);
   const waiting = doctorSchedule.filter((s) => s.status !== "Done");
+
+  const spec = user.doctorProfile?.specialization ?? "Doctor";
+  const clinic = user.doctorProfile?.clinicName ?? "";
+  const city = user.doctorProfile?.city ?? "";
 
   return (
     <>
       <PageHeader
-        title={`Welcome, ${doctorProfile.name}`}
-        description={`${doctorProfile.specialization} · ${doctorProfile.clinic}, ${doctorProfile.city}`}
+        title={`Welcome, ${user.fullName}`}
+        description={[spec, clinic, city].filter(Boolean).join(" · ")}
       />
 
-      {openUid ? (
-        <PatientRecordView uid={openUid} onClose={() => setOpenUid(null)} />
+      {activeSession ? (
+        <PatientRecordView
+          uid={activeSession.uid}
+          sessionId={activeSession.sessionId}
+          expiresAt={activeSession.expiresAt}
+          onClose={() => setActiveSession(null)}
+        />
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
           <UidAccessCard
             key={uid}
             initialUid={uid}
-            onVerified={(verified) => {
-              setOpenUid(verified);
-              toast.success("OTP confirmed. Record opened.");
+            onVerified={(session) => {
+              setActiveSession(session);
+              toast.success("OTP confirmed. 20-minute record access started.");
             }}
           />
           <Panel

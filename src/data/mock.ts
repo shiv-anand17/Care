@@ -4,6 +4,7 @@ export type Medicine = { name: string; dosage: string; frequency: string; durati
 
 export type Prescription = {
   id: string;
+  patientUid?: string;
   date: string;
   doctor: string;
   specialization: string;

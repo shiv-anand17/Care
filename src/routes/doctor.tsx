@@ -1,9 +1,20 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { CalendarCheck, FileText, LayoutDashboard, Users } from "lucide-react";
 import { DashboardShell, type NavItem } from "@/components/dashboard/DashboardShell";
-import { doctorProfile } from "@/data/mock";
+import { getSessionUserFn } from "@/lib/auth.server";
+import { initialsOf } from "@/lib/format";
 
 export const Route = createFileRoute("/doctor")({
+  beforeLoad: async () => {
+    const user = await getSessionUserFn();
+    if (!user) {
+      throw redirect({ to: "/auth", search: { role: "doctor", mode: "login" } });
+    }
+    if (user.role !== "doctor") {
+      throw redirect({ to: user.role === "patient" ? "/patient" : "/admin" });
+    }
+    return { user };
+  },
   component: DoctorLayout,
 });
 
@@ -15,14 +26,23 @@ const items: NavItem[] = [
 ];
 
 function DoctorLayout() {
+  const { user } = Route.useRouteContext();
+  const specialization = user.doctorProfile?.specialization ?? "Doctor";
+  const clinic = user.doctorProfile?.clinicName ?? "";
+
   return (
     <DashboardShell
       roleLabel="Doctor"
-      userName={doctorProfile.name}
-      userDetail={`${doctorProfile.specialization} · ${doctorProfile.clinic}`}
-      initials={doctorProfile.initials}
+      userName={user.fullName}
+      userDetail={clinic ? `${specialization} · ${clinic}` : specialization}
+      initials={initialsOf(user.fullName)}
       items={items}
     >
+      {user.doctorProfile && !user.doctorProfile.verified && (
+        <div role="note" className="mb-5 rounded-2xl bg-warning-soft p-4 text-sm text-warning">
+          Verification pending: your medical registration ({user.doctorProfile.registrationNumber}) has not been approved by an admin yet.
+        </div>
+      )}
       <Outlet />
     </DashboardShell>
   );

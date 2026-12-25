@@ -18,7 +18,7 @@ const medicineFields: { key: keyof Medicine; label: string; placeholder: string 
 ];
 
 /** "Write Prescription" form. Saving adds it to the patient's record in the demo. */
-export function PrescriptionForm({ patientName }: { patientName: string }) {
+export function PrescriptionForm({ patientUid, patientName }: { patientUid: string; patientName: string }) {
   const [diagnosis, setDiagnosis] = useState("");
   const [medicines, setMedicines] = useState<Medicine[]>([emptyMedicine]);
   const [notes, setNotes] = useState("");
@@ -42,6 +42,7 @@ export function PrescriptionForm({ patientName }: { patientName: string }) {
     await new Promise((resolve) => setTimeout(resolve, 800));
     addPrescription({
       id: `RX-${Date.now().toString().slice(-4)}`,
+      patientUid,
       date: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
       doctor: doctorProfile.name,
       specialization: doctorProfile.specialization,

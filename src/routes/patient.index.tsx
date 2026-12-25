@@ -5,7 +5,6 @@ import { PageHeader, Panel } from "@/components/dashboard/parts";
 import { PrescriptionCard } from "@/components/dashboard/PrescriptionCard";
 import { ReminderList } from "@/components/dashboard/ReminderList";
 import { Button } from "@/components/ui/button";
-import { patientProfile } from "@/data/mock";
 import { useDemoStore } from "@/lib/demo-store";
 import { pageMeta } from "@/lib/seo";
 
@@ -19,25 +18,25 @@ export const Route = createFileRoute("/patient/")({
 const linkClass = "text-sm font-medium text-primary transition-colors hover:text-primary-deep hover:underline";
 
 function PatientDashboard() {
-  const { appointments, reminders, prescriptions } = useDemoStore();
+  const { profile, appointments, reminders, prescriptions } = useDemoStore();
   const next = appointments.find((a) => a.status === "upcoming");
 
   return (
     <>
       <PageHeader
-        title={`Hello, ${patientProfile.name.split(" ")[0] ?? ""}`}
+        title={`Hello, ${profile.name.split(" ")[0] ?? ""}`}
         description="Here's what's happening with your health today."
       />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="rounded-2xl bg-brand-gradient p-6 text-primary-foreground shadow-lift">
           <p className="text-sm opacity-85">Your Patient UID</p>
-          <p className="mt-2 font-mono text-3xl font-semibold tracking-widest sm:text-4xl">{patientProfile.uid}</p>
+          <p className="mt-2 font-mono text-3xl font-semibold tracking-widest sm:text-4xl">{profile.uid}</p>
           <p className="mt-3 max-w-sm text-sm leading-relaxed opacity-90">
             Tell your doctor this UID, then confirm the OTP we send you to open your records.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <CopyButton value={patientProfile.uid} label="Copy UID" variant="secondary" />
+            <CopyButton value={profile.uid} label="Copy UID" variant="secondary" />
             <Button asChild size="sm" variant="outline" className="border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
               <Link to="/patient/access-log">See who has access</Link>
             </Button>
