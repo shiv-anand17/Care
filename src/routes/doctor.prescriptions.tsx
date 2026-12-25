@@ -1,9 +1,11 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { PageHeader } from "@/components/dashboard/parts";
+import { Loader2 } from "lucide-react";
+import { PageHeader, Panel } from "@/components/dashboard/parts";
 import { PrescriptionCard } from "@/components/dashboard/PrescriptionCard";
 import { Button } from "@/components/ui/button";
-import { doctorProfile } from "@/data/mock";
-import { useDemoStore } from "@/lib/demo-store";
+import type { Prescription } from "@/data/mock";
+import { getDoctorPrescriptionsFn } from "@/lib/clinical.server";
 import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/doctor/prescriptions")({
@@ -14,8 +16,22 @@ export const Route = createFileRoute("/doctor/prescriptions")({
 });
 
 function DoctorPrescriptionsPage() {
-  const { prescriptions } = useDemoStore();
-  const mine = prescriptions.filter((p) => p.doctor === doctorProfile.name);
+  const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    getDoctorPrescriptionsFn()
+      .then((rows) => {
+        if (!cancelled) setPrescriptions(rows);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <>
@@ -28,11 +44,24 @@ function DoctorPrescriptionsPage() {
           </Button>
         }
       />
-      <div className="space-y-4">
-        {mine.map((p) => (
-          <PrescriptionCard key={p.id} prescription={p} />
-        ))}
-      </div>
+      {loading ? (
+        <Panel>
+          <div className="flex h-32 items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin text-primary" />
+            Loading prescriptions…
+          </div>
+        </Panel>
+      ) : prescriptions.length === 0 ? (
+        <Panel>
+          <p className="text-sm text-muted-foreground">You haven't written any prescriptions yet.</p>
+        </Panel>
+      ) : (
+        <div className="space-y-4">
+          {prescriptions.map((p) => (
+            <PrescriptionCard key={p.id} prescription={p} />
+          ))}
+        </div>
+      )}
     </>
   );
 }

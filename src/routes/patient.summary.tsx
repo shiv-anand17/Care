@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CheckCircle2, Loader2, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -7,12 +7,16 @@ import { DemoNotice } from "@/components/patient/DemoNotice";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import type { SummaryItem, SummaryVersion } from "@/data/patient-mock";
+import type { Prescription } from "@/data/mock";
+import type { LockerDocument, MedicalHistory, PatientProfile, SummaryItem, SummaryVersion } from "@/data/patient-mock";
+import { getPatientDocumentsFn, getPatientHistoryFn, getPatientRecordsFn } from "@/lib/clinical.server";
+import { emptyHistory } from "@/lib/clinical-mappers";
 import { useDemoStore } from "@/lib/demo-store";
 import { formatDateTime } from "@/lib/format";
 import { buildSummary } from "@/lib/health-summary";
 import { confirmSummary, editSummaryItem, setSummaryDraft } from "@/lib/patient-store";
 import { pageMeta } from "@/lib/seo";
+import { Route as PatientLayoutRoute } from "./patient";
 
 export const Route = createFileRoute("/patient/summary")({
   head: () => ({
@@ -22,13 +26,44 @@ export const Route = createFileRoute("/patient/summary")({
 });
 
 function SummaryPage() {
-  const { profile, history, documents, prescriptions, summaryDraft, summaryVersions, settings } = useDemoStore();
+  const { user } = PatientLayoutRoute.useRouteContext();
+  const { summaryDraft, summaryVersions, settings } = useDemoStore();
+  const [history, setHistory] = useState<MedicalHistory>(emptyHistory);
+  const [documents, setDocuments] = useState<LockerDocument[]>([]);
+  const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [working, setWorking] = useState(false);
   const [viewing, setViewing] = useState<SummaryVersion | null>(null);
 
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([getPatientHistoryFn(), getPatientDocumentsFn(), getPatientRecordsFn()])
+      .then(([hist, docs, recs]) => {
+        if (cancelled) return;
+        setHistory(hist.history);
+        setDocuments(docs);
+        setPrescriptions(recs.prescriptions);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const profile: PatientProfile = {
+    uid: user.patientProfile?.patientUid ?? "",
+    name: user.fullName,
+    email: user.email,
+    phone: user.phone ?? "",
+    age: user.patientProfile?.age != null ? String(user.patientProfile.age) : "",
+    gender: user.patientProfile?.gender ?? "",
+    bloodGroup: user.patientProfile?.bloodGroup ?? "",
+    address: user.patientProfile?.address ?? "",
+    emergencyContact: user.patientProfile?.emergencyContact ?? "",
+  };
+
   const generate = async () => {
     setWorking(true);
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     setSummaryDraft(buildSummary({ profile, history, documents, prescriptions }));
     setWorking(false);
   };

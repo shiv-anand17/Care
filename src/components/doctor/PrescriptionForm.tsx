@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { doctorProfile, type Medicine } from "@/data/mock";
-import { addPrescription } from "@/lib/demo-store";
+import type { Medicine } from "@/data/mock";
+import { createDoctorConsultationAndPrescriptionFn } from "@/lib/clinical.server";
 
 const emptyMedicine: Medicine = { name: "", dosage: "", frequency: "", duration: "" };
 
@@ -17,9 +17,17 @@ const medicineFields: { key: keyof Medicine; label: string; placeholder: string 
   { key: "duration", label: "Duration", placeholder: "5 days" },
 ];
 
-/** "Write Prescription" form. Saving adds it to the patient's record in the demo. */
-export function PrescriptionForm({ patientUid, patientName }: { patientUid: string; patientName: string }) {
+type PrescriptionFormProps = {
+  sessionId: string;
+  patientName: string;
+  onSaved?: () => Promise<void>;
+};
+
+/** Consultation & Prescription form saved directly to Supabase during an active consent session. */
+export function PrescriptionForm({ sessionId, patientName, onSaved }: PrescriptionFormProps) {
+  const [reason, setReason] = useState("");
   const [diagnosis, setDiagnosis] = useState("");
+  const [clinicalNotes, setClinicalNotes] = useState("");
   const [medicines, setMedicines] = useState<Medicine[]>([emptyMedicine]);
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<{ diagnosis?: string; medicines?: string }>({});
@@ -39,44 +47,81 @@ export function PrescriptionForm({ patientUid, patientName }: { patientUid: stri
     if (found.diagnosis || found.medicines) return;
 
     setSaving(true);
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    addPrescription({
-      id: `RX-${Date.now().toString().slice(-4)}`,
-      patientUid,
-      date: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
-      doctor: doctorProfile.name,
-      specialization: doctorProfile.specialization,
-      clinic: doctorProfile.clinic,
-      diagnosis: diagnosis.trim(),
-      medicines: filled.map((m) => ({
-        name: m.name.trim(),
-        dosage: m.dosage.trim() || "As directed",
-        frequency: m.frequency.trim() || "As directed",
-        duration: m.duration.trim() || "As directed",
-      })),
-      notes: notes.trim(),
-    });
-    setSaving(false);
-    setDiagnosis("");
-    setMedicines([emptyMedicine]);
-    setNotes("");
-    toast.success(`Prescription saved to ${patientName}'s record`);
+    try {
+      const res = await createDoctorConsultationAndPrescriptionFn({
+        data: {
+          sessionId,
+          reason: reason.trim(),
+          diagnosis: diagnosis.trim(),
+          clinicalNotes: clinicalNotes.trim(),
+          medicines: filled.map((m) => ({
+            name: m.name.trim(),
+            dosage: m.dosage.trim() || "As directed",
+            frequency: m.frequency.trim() || "As directed",
+            duration: m.duration.trim() || "As directed",
+          })),
+          adviceNotes: notes.trim(),
+        },
+      });
+
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+
+      setReason("");
+      setDiagnosis("");
+      setClinicalNotes("");
+      setMedicines([emptyMedicine]);
+      setNotes("");
+      toast.success(`Prescription ${res.rxCode} saved to ${patientName}'s record`);
+      if (onSaved) await onSaved();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save prescription.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5">
+    <form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="diagnosis">Diagnosis</Label>
+          <Input
+            id="diagnosis"
+            value={diagnosis}
+            maxLength={240}
+            onChange={(event) => setDiagnosis(event.target.value)}
+            placeholder="e.g. Viral fever with sore throat"
+            aria-invalid={Boolean(errors.diagnosis)}
+            className="h-11"
+          />
+          {errors.diagnosis && <p role="alert" className="text-xs font-medium text-destructive">{errors.diagnosis}</p>}
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="visit-reason">Reason for visit (optional)</Label>
+          <Input
+            id="visit-reason"
+            value={reason}
+            maxLength={160}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder="e.g. Fever for 2 days"
+            className="h-11"
+          />
+        </div>
+      </div>
+
       <div className="space-y-1.5">
-        <Label htmlFor="diagnosis">Diagnosis</Label>
-        <Input
-          id="diagnosis"
-          value={diagnosis}
-          maxLength={160}
-          onChange={(event) => setDiagnosis(event.target.value)}
-          placeholder="e.g. Viral fever with sore throat"
-          aria-invalid={Boolean(errors.diagnosis)}
-          className="h-11"
+        <Label htmlFor="clinical-notes">Clinical notes (optional)</Label>
+        <Textarea
+          id="clinical-notes"
+          value={clinicalNotes}
+          maxLength={800}
+          onChange={(event) => setClinicalNotes(event.target.value)}
+          placeholder="Vitals, examination findings, observations…"
+          rows={2}
         />
-        {errors.diagnosis && <p role="alert" className="text-xs font-medium text-destructive">{errors.diagnosis}</p>}
       </div>
 
       <div className="space-y-3">
@@ -133,7 +178,7 @@ export function PrescriptionForm({ patientUid, patientName }: { patientUid: stri
 
       <Button type="submit" size="lg" disabled={saving} className="h-12 w-full sm:w-auto">
         {saving && <Loader2 className="size-5 animate-spin" />}
-        {saving ? "Saving…" : "Save prescription"}
+        {saving ? "Saving…" : "Save consultation & prescription"}
       </Button>
     </form>
   );

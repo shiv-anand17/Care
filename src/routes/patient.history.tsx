@@ -1,13 +1,17 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Plus, Wand2, X } from "lucide-react";
+import { Loader2, Plus, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Panel } from "@/components/dashboard/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { historySections, type HistoryKey } from "@/data/patient-mock";
-import { useDemoStore } from "@/lib/demo-store";
-import { addHistoryItem, removeHistoryItem } from "@/lib/patient-store";
+import { emptyHistoryListMap, type HistoryListMap } from "@/lib/clinical-mappers";
+import {
+  addPatientHistoryItemFn,
+  getPatientHistoryFn,
+  removePatientHistoryItemFn,
+} from "@/lib/clinical.server";
 import { pageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/patient/history")({
@@ -18,43 +22,99 @@ export const Route = createFileRoute("/patient/history")({
 });
 
 function HistoryPage() {
-  const { history } = useDemoStore();
+  const [itemsByCategory, setItemsByCategory] = useState<HistoryListMap>(emptyHistoryListMap);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await getPatientHistoryFn();
+      setItemsByCategory(data.itemsByCategory);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   return (
     <>
       <PageHeader
         title="Medical History"
-        description="Keep this up to date. It feeds your health summary and doctor suggestions."
+        description="Keep this up to date. Doctors see it when you approve access."
         action={
           <Button asChild variant="outline">
             <Link to="/patient/recommended"><Wand2 className="size-4" />Find doctors for my history</Link>
           </Button>
         }
       />
-      <div className="grid gap-5 md:grid-cols-2">
-        {historySections.map((section) => (
-          <HistoryCard key={section.key} sectionKey={section.key} label={section.label} placeholder={section.placeholder} items={history[section.key]} />
-        ))}
-      </div>
+      {loading ? (
+        <Panel>
+          <div className="flex h-32 items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin text-primary" />
+            Loading medical history…
+          </div>
+        </Panel>
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2">
+          {historySections.map((section) => (
+            <HistoryCard
+              key={section.key}
+              sectionKey={section.key}
+              label={section.label}
+              placeholder={section.placeholder}
+              items={itemsByCategory[section.key]}
+              onChanged={load}
+            />
+          ))}
+        </div>
+      )}
     </>
   );
 }
 
-type HistoryCardProps = { sectionKey: HistoryKey; label: string; placeholder: string; items: string[] };
+type HistoryCardProps = {
+  sectionKey: HistoryKey;
+  label: string;
+  placeholder: string;
+  items: Array<{ id: string; text: string }>;
+  onChanged: () => Promise<void>;
+};
 
-function HistoryCard({ sectionKey, label, placeholder, items }: HistoryCardProps) {
+function HistoryCard({ sectionKey, label, placeholder, items, onChanged }: HistoryCardProps) {
   const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const add = (event: FormEvent) => {
+  const add = async (event: FormEvent) => {
     event.preventDefault();
     const text = value.trim();
     if (!text) return;
-    if (items.some((item) => item.toLowerCase() === text.toLowerCase())) {
+    if (items.some((item) => item.text.toLowerCase() === text.toLowerCase())) {
       toast.info("That is already on the list.");
       return;
     }
-    addHistoryItem(sectionKey, text.slice(0, 120));
-    setValue("");
+    setSaving(true);
+    try {
+      const res = await addPatientHistoryItemFn({ data: { category: sectionKey, text } });
+      if (!res.ok) {
+        toast.error(res.error ?? "Could not add item.");
+        return;
+      }
+      setValue("");
+      await onChanged();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (id: string) => {
+    const res = await removePatientHistoryItemFn({ data: { id } });
+    if (!res.ok) {
+      toast.error("Could not remove item.");
+      return;
+    }
+    await onChanged();
   };
 
   return (
@@ -63,13 +123,13 @@ function HistoryCard({ sectionKey, label, placeholder, items }: HistoryCardProps
         <p className="text-sm text-muted-foreground">None added yet.</p>
       ) : (
         <ul className="flex flex-wrap gap-2">
-          {items.map((item, index) => (
-            <li key={`${item}-${index}`} className="inline-flex max-w-full items-center gap-1 rounded-full bg-accent py-1 pl-3 pr-1 text-sm text-accent-foreground">
-              <span className="truncate">{item}</span>
+          {items.map((item) => (
+            <li key={item.id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-accent py-1 pl-3 pr-1 text-sm text-accent-foreground">
+              <span className="truncate">{item.text}</span>
               <button
                 type="button"
-                aria-label={`Remove ${item}`}
-                onClick={() => removeHistoryItem(sectionKey, index)}
+                aria-label={`Remove ${item.text}`}
+                onClick={() => void remove(item.id)}
                 className="flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-primary hover:text-primary-foreground"
               >
                 <X className="size-3.5" />
@@ -78,17 +138,18 @@ function HistoryCard({ sectionKey, label, placeholder, items }: HistoryCardProps
           ))}
         </ul>
       )}
-      <form onSubmit={add} className="mt-4 flex gap-2">
+      <form onSubmit={(e) => void add(e)} className="mt-4 flex gap-2">
         <Input
           aria-label={`Add to ${label.toLowerCase()}`}
           placeholder={placeholder}
           value={value}
-          maxLength={120}
+          maxLength={200}
           onChange={(event) => setValue(event.target.value)}
           className="h-10"
         />
-        <Button type="submit" variant="outline" className="h-10 shrink-0">
-          <Plus className="size-4" />Add
+        <Button type="submit" variant="outline" disabled={saving} className="h-10 shrink-0">
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+          Add
         </Button>
       </form>
     </Panel>

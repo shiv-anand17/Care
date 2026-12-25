@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarCheck, Clock, MapPin } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
@@ -5,8 +6,11 @@ import { PageHeader, Panel } from "@/components/dashboard/parts";
 import { PrescriptionCard } from "@/components/dashboard/PrescriptionCard";
 import { ReminderList } from "@/components/dashboard/ReminderList";
 import { Button } from "@/components/ui/button";
+import type { Prescription } from "@/data/mock";
+import { getPatientRecordsFn } from "@/lib/clinical.server";
 import { useDemoStore } from "@/lib/demo-store";
 import { pageMeta } from "@/lib/seo";
+import { Route as PatientLayoutRoute } from "./patient";
 
 export const Route = createFileRoute("/patient/")({
   head: () => ({
@@ -18,25 +22,41 @@ export const Route = createFileRoute("/patient/")({
 const linkClass = "text-sm font-medium text-primary transition-colors hover:text-primary-deep hover:underline";
 
 function PatientDashboard() {
-  const { profile, appointments, reminders, prescriptions } = useDemoStore();
+  const { user } = PatientLayoutRoute.useRouteContext();
+  const { appointments, reminders } = useDemoStore();
+  const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const next = appointments.find((a) => a.status === "upcoming");
+
+  useEffect(() => {
+    let cancelled = false;
+    getPatientRecordsFn()
+      .then((res) => {
+        if (!cancelled) setPrescriptions(res.prescriptions);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const uid = user.patientProfile?.patientUid ?? "";
 
   return (
     <>
       <PageHeader
-        title={`Hello, ${profile.name.split(" ")[0] ?? ""}`}
+        title={`Hello, ${user.fullName.split(" ")[0] ?? ""}`}
         description="Here's what's happening with your health today."
       />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="rounded-2xl bg-brand-gradient p-6 text-primary-foreground shadow-lift">
           <p className="text-sm opacity-85">Your Patient UID</p>
-          <p className="mt-2 font-mono text-3xl font-semibold tracking-widest sm:text-4xl">{profile.uid}</p>
+          <p className="mt-2 font-mono text-3xl font-semibold tracking-widest sm:text-4xl">{uid || "—"}</p>
           <p className="mt-3 max-w-sm text-sm leading-relaxed opacity-90">
             Tell your doctor this UID, then confirm the OTP we send you to open your records.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <CopyButton value={profile.uid} label="Copy UID" variant="secondary" />
+            {uid && <CopyButton value={uid} label="Copy UID" variant="secondary" />}
             <Button asChild size="sm" variant="outline" className="border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
               <Link to="/patient/access-log">See who has access</Link>
             </Button>
@@ -76,17 +96,21 @@ function PatientDashboard() {
           title="Recent prescriptions"
           action={<Link to="/patient/records" className={linkClass}>All records</Link>}
         >
-          <ul className="divide-y divide-border">
-            {prescriptions.slice(0, 3).map((p) => (
-              <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{p.diagnosis}</p>
-                  <p className="truncate text-xs text-muted-foreground">{p.doctor} · {p.medicines.length} medicine{p.medicines.length === 1 ? "" : "s"}</p>
-                </div>
-                <span className="text-xs font-medium text-muted-foreground">{p.date}</span>
-              </li>
-            ))}
-          </ul>
+          {prescriptions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No prescriptions recorded yet.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {prescriptions.slice(0, 3).map((p) => (
+                <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{p.diagnosis}</p>
+                    <p className="truncate text-xs text-muted-foreground">{p.doctor} · {p.medicines.length} medicine{p.medicines.length === 1 ? "" : "s"}</p>
+                  </div>
+                  <span className="text-xs font-medium text-muted-foreground">{p.date}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
       </div>
 

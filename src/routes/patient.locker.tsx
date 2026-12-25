@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDownUp, Download, Eye, FileImage, FileText, Loader2, Search, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader, StatusBadge } from "@/components/dashboard/parts";
+import { PageHeader, Panel, StatusBadge } from "@/components/dashboard/parts";
 import { EmptyState } from "@/components/patient/DemoNotice";
 import {
   AlertDialog,
@@ -20,12 +20,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { documentCategories, type DocumentCategory, type LockerDocument } from "@/data/patient-mock";
-import { useDemoStore } from "@/lib/demo-store";
-import { deleteFile, downloadBlob, readFile, saveFile } from "@/lib/file-vault";
-import { formatBytes, formatDate, newId } from "@/lib/format";
+import {
+  createPatientDocumentUploadFn,
+  deletePatientDocumentFn,
+  getPatientDocumentSignedUrlFn,
+  getPatientDocumentsFn,
+} from "@/lib/clinical.server";
+import { formatBytes, formatDate } from "@/lib/format";
 import { ACCEPT_ATTRIBUTE, mimeTypeFor, validateUpload } from "@/lib/locker";
-import { addDocument, removeDocument } from "@/lib/patient-store";
 import { pageMeta } from "@/lib/seo";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type LockerSearch = { q?: string; cat?: DocumentCategory; sort?: "oldest" };
 
@@ -45,16 +49,27 @@ export const Route = createFileRoute("/patient/locker")({
   component: LockerPage,
 });
 
-const sampleText = (doc: LockerDocument) =>
-  `Care demo — sample document\n\nName: ${doc.name}\nCategory: ${doc.category}\nUploaded: ${formatDate(doc.uploadedAt)}\n\nThis is sample data. No real file is attached to it.\n`;
-
 function LockerPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { documents } = useDemoStore();
+  const [documents, setDocuments] = useState<LockerDocument[]>([]);
+  const [loading, setLoading] = useState(true);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [viewing, setViewing] = useState<LockerDocument | null>(null);
   const [deleting, setDeleting] = useState<LockerDocument | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const docs = await getPatientDocumentsFn();
+      setDocuments(docs);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const setSearch = (patch: { q?: string; cat?: DocumentCategory | "all"; sort?: "oldest" | "newest" }) => {
     const next: LockerSearch = { ...search };
@@ -79,32 +94,36 @@ function LockerPage() {
     .sort((a, b) => (search.sort === "oldest" ? a.uploadedAt.localeCompare(b.uploadedAt) : b.uploadedAt.localeCompare(a.uploadedAt)));
 
   const download = async (doc: LockerDocument) => {
-    if (doc.sample) {
-      downloadBlob(new Blob([sampleText(doc)], { type: "text/plain;charset=utf-8" }), `${doc.name}.sample.txt`);
-      toast.info("Sample document: a short text note was downloaded.");
+    const res = await getPatientDocumentSignedUrlFn({ data: { documentId: doc.id, download: true } });
+    if (!res.ok) {
+      toast.error(res.error);
       return;
     }
-    const file = await readFile(doc.id).catch(() => null);
-    if (!file) {
-      toast.error("This file is no longer stored in this browser.");
-      return;
-    }
-    downloadBlob(file, doc.name);
+    const link = document.createElement("a");
+    link.href = res.url;
+    link.download = doc.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   };
 
   const confirmDelete = async () => {
     if (!deleting) return;
-    if (!deleting.sample) await deleteFile(deleting.id).catch(() => undefined);
-    removeDocument(deleting.id);
+    const res = await deletePatientDocumentFn({ data: { documentId: deleting.id } });
+    if (!res.ok) {
+      toast.error(res.error ?? "Could not delete document.");
+      return;
+    }
     toast.success(`${deleting.name} deleted`);
     setDeleting(null);
+    await load();
   };
 
   return (
     <>
       <PageHeader
         title="Medical Locker"
-        description="Your prescriptions, reports and scans. Files stay in this browser only."
+        description="Your prescriptions, reports and scans stored privately in Supabase Storage."
         action={
           <Button onClick={() => setUploadOpen(true)}>
             <Upload className="size-4" />
@@ -142,7 +161,14 @@ function LockerPage() {
         </Button>
       </div>
 
-      {shown.length === 0 ? (
+      {loading ? (
+        <Panel>
+          <div className="flex h-32 items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin text-primary" />
+            Loading your medical locker…
+          </div>
+        </Panel>
+      ) : shown.length === 0 ? (
         <EmptyState>
           {documents.length === 0 ? "Your locker is empty. Upload your first document." : "No documents match your search."}
         </EmptyState>
@@ -160,7 +186,6 @@ function LockerPage() {
                     <StatusBadge tone="teal">{doc.category}</StatusBadge>
                     <span>Uploaded {formatDate(doc.uploadedAt)}</span>
                     <span>· {formatBytes(doc.sizeBytes)}</span>
-                    {doc.sample && <span>· Sample</span>}
                   </div>
                 </div>
                 <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-1">
@@ -180,7 +205,7 @@ function LockerPage() {
         </ul>
       )}
 
-      <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} />
+      <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} onUploaded={load} />
       <ViewDialog document={viewing} onClose={() => setViewing(null)} />
 
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
@@ -201,7 +226,7 @@ function LockerPage() {
   );
 }
 
-function UploadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function UploadDialog({ open, onClose, onUploaded }: { open: boolean; onClose: () => void; onUploaded: () => Promise<void> }) {
   const [category, setCategory] = useState<DocumentCategory>("Prescription");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
@@ -230,22 +255,32 @@ function UploadDialog({ open, onClose }: { open: boolean; onClose: () => void })
       return;
     }
     setSaving(true);
-    const id = newId("DOC");
     try {
-      await saveFile(id, file);
-      addDocument({
-        id,
-        name: file.name,
-        category,
-        uploadedAt: new Date().toISOString(),
-        sizeBytes: file.size,
-        mimeType: mimeTypeFor(file.name, file.type),
-        sample: false,
+      const mimeType = mimeTypeFor(file.name, file.type);
+      const prep = await createPatientDocumentUploadFn({
+        data: { name: file.name, category, mimeType, sizeBytes: file.size },
       });
+      if (!prep.ok) {
+        setError(prep.error);
+        return;
+      }
+
+      const supabase = getSupabaseBrowserClient();
+      const { error: uploadError } = await supabase.storage
+        .from("medical-documents")
+        .uploadToSignedUrl(prep.storagePath, prep.token, file, { contentType: mimeType });
+
+      if (uploadError) {
+        await deletePatientDocumentFn({ data: { documentId: prep.documentId } }).catch(() => undefined);
+        setError(uploadError.message);
+        return;
+      }
+
       toast.success(`${file.name} added to your locker`);
+      await onUploaded();
       close();
-    } catch {
-      setError("This browser could not store the file. Try a smaller one.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
       setSaving(false);
     }
@@ -256,7 +291,7 @@ function UploadDialog({ open, onClose }: { open: boolean; onClose: () => void })
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Upload a document</DialogTitle>
-          <DialogDescription>PDF, JPG, JPEG or PNG, up to 10 MB. The file is kept in this browser only.</DialogDescription>
+          <DialogDescription>PDF, JPG, JPEG or PNG, up to 10 MB. Stored privately in your encrypted locker.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
@@ -311,25 +346,24 @@ function UploadDialog({ open, onClose }: { open: boolean; onClose: () => void })
 
 function ViewDialog({ document, onClose }: { document: LockerDocument | null; onClose: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
-  const [missing, setMissing] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     setUrl(null);
-    setMissing(false);
-    if (!document || document.sample) return;
-    let objectUrl: string | null = null;
+    setError("");
+    if (!document) return;
     let cancelled = false;
-    readFile(document.id)
-      .then((file) => {
+    getPatientDocumentSignedUrlFn({ data: { documentId: document.id } })
+      .then((res) => {
         if (cancelled) return;
-        if (!file) return setMissing(true);
-        objectUrl = URL.createObjectURL(file);
-        setUrl(objectUrl);
+        if (!res.ok) setError(res.error);
+        else setUrl(res.url);
       })
-      .catch(() => setMissing(true));
+      .catch(() => {
+        if (!cancelled) setError("Could not load document.");
+      });
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [document]);
 
@@ -342,15 +376,8 @@ function ViewDialog({ document, onClose }: { document: LockerDocument | null; on
             {document?.category} · uploaded {document ? formatDate(document.uploadedAt) : ""}
           </DialogDescription>
         </DialogHeader>
-        {document?.sample ? (
-          <div className="rounded-2xl bg-secondary p-6 text-sm leading-relaxed">
-            <p className="font-semibold">Sample document</p>
-            <p className="mt-1 text-muted-foreground">
-              This entry is sample data, so there is no real file to show. Upload your own document to see it here.
-            </p>
-          </div>
-        ) : missing ? (
-          <p className="rounded-2xl bg-warning-soft p-4 text-sm text-warning">This file is no longer stored in this browser.</p>
+        {error ? (
+          <p className="rounded-2xl bg-warning-soft p-4 text-sm text-warning">{error}</p>
         ) : !url ? (
           <div className="flex h-40 items-center justify-center"><Loader2 className="size-6 animate-spin text-primary" /></div>
         ) : document?.mimeType === "application/pdf" ? (

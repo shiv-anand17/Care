@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { Save } from "lucide-react";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { CopyButton } from "@/components/CopyButton";
 import { PageHeader, Panel } from "@/components/dashboard/parts";
@@ -8,10 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { PatientProfile } from "@/data/patient-mock";
-import { useDemoStore } from "@/lib/demo-store";
-import { saveProfile } from "@/lib/patient-store";
+import { updatePatientProfileFn } from "@/lib/clinical.server";
 import { pageMeta } from "@/lib/seo";
+import { Route as PatientLayoutRoute } from "./patient";
 
 export const Route = createFileRoute("/patient/profile")({
   head: () => ({
@@ -24,30 +23,50 @@ const genders = ["Female", "Male", "Other", "Prefer not to say"];
 const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 function PatientProfilePage() {
-  const { profile } = useDemoStore();
-  const [form, setForm] = useState<PatientProfile>(profile);
+  const { user } = PatientLayoutRoute.useRouteContext();
+  const router = useRouter();
+  const pp = user.patientProfile;
 
-  const update = (key: keyof PatientProfile, value: string) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-  };
+  const [fullName, setFullName] = useState(user.fullName);
+  const [phone, setPhone] = useState(user.phone ?? "");
+  const [age, setAge] = useState(pp?.age != null ? String(pp.age) : "");
+  const [gender, setGender] = useState(pp?.gender ?? "");
+  const [bloodGroup, setBloodGroup] = useState(pp?.bloodGroup ?? "");
+  const [address, setAddress] = useState(pp?.address ?? "");
+  const [emergencyContact, setEmergencyContact] = useState(pp?.emergencyContact ?? "");
+  const [saving, setSaving] = useState(false);
 
-  const onSubmit = (event: FormEvent) => {
+  const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.name.trim()) {
+    if (!fullName.trim()) {
       toast.error("Full name is required.");
       return;
     }
-    saveProfile({
-      ...form,
-      name: form.name.trim(),
-      email: form.email.trim(),
-      phone: form.phone.trim(),
-      age: form.age.trim(),
-      address: form.address.trim(),
-      emergencyContact: form.emergencyContact.trim(),
-    });
-    toast.success("Profile updated");
+    setSaving(true);
+    try {
+      const res = await updatePatientProfileFn({
+        data: {
+          fullName,
+          phone,
+          age,
+          gender,
+          bloodGroup,
+          address,
+          emergencyContact,
+        },
+      });
+      if (!res.ok) {
+        toast.error(res.error ?? "Could not update profile.");
+        return;
+      }
+      await router.invalidate();
+      toast.success("Profile updated");
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const uid = pp?.patientUid ?? "";
 
   return (
     <>
@@ -57,24 +76,24 @@ function PatientProfilePage() {
         <Panel title="Patient UID">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-mono text-2xl font-semibold tracking-widest text-primary">{profile.uid}</p>
+              <p className="font-mono text-2xl font-semibold tracking-widest text-primary">{uid || "—"}</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Share this UID with your doctor when granting access to your records.
               </p>
             </div>
-            <CopyButton value={profile.uid} label="Copy UID" />
+            {uid && <CopyButton value={uid} label="Copy UID" />}
           </div>
         </Panel>
 
         <Panel title="Personal details">
-          <form onSubmit={onSubmit} className="space-y-5">
+          <form onSubmit={(e) => void onSubmit(e)} className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="profile-name">Full name</Label>
                 <Input
                   id="profile-name"
-                  value={form.name}
-                  onChange={(e) => update("name", e.target.value)}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
                   className="h-11"
                 />
               </div>
@@ -83,18 +102,19 @@ function PatientProfilePage() {
                 <Input
                   id="profile-email"
                   type="email"
-                  value={form.email}
-                  onChange={(e) => update("email", e.target.value)}
-                  className="h-11"
+                  value={user.email}
+                  disabled
+                  className="h-11 bg-secondary"
                 />
+                <p className="text-xs text-muted-foreground">Email is managed through account authentication.</p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="profile-phone">Phone</Label>
                 <Input
                   id="profile-phone"
                   type="tel"
-                  value={form.phone}
-                  onChange={(e) => update("phone", e.target.value)}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
                   className="h-11"
                 />
               </div>
@@ -105,14 +125,14 @@ function PatientProfilePage() {
                   type="number"
                   min={1}
                   max={120}
-                  value={form.age}
-                  onChange={(e) => update("age", e.target.value)}
+                  value={age}
+                  onChange={(e) => setAge(e.target.value)}
                   className="h-11"
                 />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="profile-gender">Gender</Label>
-                <Select value={form.gender} onValueChange={(v) => update("gender", v)}>
+                <Select value={gender} onValueChange={setGender}>
                   <SelectTrigger id="profile-gender" className="h-11 w-full">
                     <SelectValue placeholder="Select gender" />
                   </SelectTrigger>
@@ -125,7 +145,7 @@ function PatientProfilePage() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="profile-blood">Blood group</Label>
-                <Select value={form.bloodGroup} onValueChange={(v) => update("bloodGroup", v)}>
+                <Select value={bloodGroup} onValueChange={setBloodGroup}>
                   <SelectTrigger id="profile-blood" className="h-11 w-full">
                     <SelectValue placeholder="Select blood group" />
                   </SelectTrigger>
@@ -140,8 +160,8 @@ function PatientProfilePage() {
                 <Label htmlFor="profile-address">Address</Label>
                 <Input
                   id="profile-address"
-                  value={form.address}
-                  onChange={(e) => update("address", e.target.value)}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
                   className="h-11"
                 />
               </div>
@@ -149,17 +169,17 @@ function PatientProfilePage() {
                 <Label htmlFor="profile-emergency">Emergency contact</Label>
                 <Input
                   id="profile-emergency"
-                  value={form.emergencyContact}
-                  onChange={(e) => update("emergencyContact", e.target.value)}
+                  value={emergencyContact}
+                  onChange={(e) => setEmergencyContact(e.target.value)}
                   placeholder="Name · Phone number"
                   className="h-11"
                 />
               </div>
             </div>
 
-            <Button type="submit" size="lg">
-              <Save className="size-4" />
-              Save changes
+            <Button type="submit" size="lg" disabled={saving}>
+              {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+              {saving ? "Saving…" : "Save changes"}
             </Button>
           </form>
         </Panel>

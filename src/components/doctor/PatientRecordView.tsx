@@ -1,15 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, FileText, HeartPulse, Loader2, Lock, Sparkles, Timer } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Download, FileText, HeartPulse, Loader2, Lock, Sparkles, Timer } from "lucide-react";
 import { toast } from "sonner";
 import { Panel, StatusBadge } from "@/components/dashboard/parts";
 import { PrescriptionCard } from "@/components/dashboard/PrescriptionCard";
 import { DemoNotice } from "@/components/patient/DemoNotice";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { historySections, type PatientProfile } from "@/data/patient-mock";
+import type { Prescription } from "@/data/mock";
+import { historySections, type LockerDocument, type MedicalHistory, type PatientProfile } from "@/data/patient-mock";
+import {
+  getDoctorDocumentSignedUrlFn,
+  getDoctorPatientClinicalBundleFn,
+} from "@/lib/clinical.server";
+import { emptyHistory, type ConsultationView } from "@/lib/clinical-mappers";
 import { endDoctorSessionFn, getDoctorActivePatientRecordFn, type ActivePatientRecordResult } from "@/lib/consent.server";
-import { useDemoStore } from "@/lib/demo-store";
-import { resolveDemoPatient } from "@/lib/doctor-records";
 import { formatBytes, formatDate, initialsOf } from "@/lib/format";
 import { buildSummary } from "@/lib/health-summary";
 import { PrescriptionForm } from "./PrescriptionForm";
@@ -29,17 +33,32 @@ function formatRemaining(ms: number): string {
 }
 
 /** What the doctor sees during an active 20-minute consented session. */
-export function PatientRecordView({ uid, sessionId, expiresAt, onClose }: PatientRecordViewProps) {
-  const store = useDemoStore();
+export function PatientRecordView({ sessionId, expiresAt, onClose }: PatientRecordViewProps) {
   const [loading, setLoading] = useState(true);
   const [ending, setEnding] = useState(false);
   const [deniedReason, setDeniedReason] = useState<string | null>(null);
   const [record, setRecord] = useState<Extract<ActivePatientRecordResult, { active: true }> | null>(null);
+  const [history, setHistory] = useState<MedicalHistory>(emptyHistory);
+  const [documents, setDocuments] = useState<LockerDocument[]>([]);
+  const [consultations, setConsultations] = useState<ConsultationView[]>([]);
+  const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [remainingMs, setRemainingMs] = useState(() => Math.max(0, new Date(expiresAt).getTime() - Date.now()));
   const [historyOpen, setHistoryOpen] = useState(false);
   const [showFullHistory, setShowFullHistory] = useState(false);
 
-  // Initial server load + periodic server enforcement (catches patient revocation & server expiry)
+  const loadClinicalBundle = useCallback(async () => {
+    const bundle = await getDoctorPatientClinicalBundleFn({ data: { sessionId } });
+    if (!bundle.ok) {
+      setRecord(null);
+      setDeniedReason(bundle.reason);
+      return;
+    }
+    setHistory(bundle.history);
+    setDocuments(bundle.documents);
+    setConsultations(bundle.consultations);
+    setPrescriptions(bundle.prescriptions);
+  }, [sessionId]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -50,10 +69,11 @@ export function PatientRecordView({ uid, sessionId, expiresAt, onClose }: Patien
         if (!res.active) {
           setRecord(null);
           setDeniedReason(res.reason);
-        } else {
-          setRecord(res);
-          setDeniedReason(null);
+          return;
         }
+        setRecord(res);
+        setDeniedReason(null);
+        await loadClinicalBundle();
       } catch {
         if (!cancelled) {
           setRecord(null);
@@ -70,9 +90,8 @@ export function PatientRecordView({ uid, sessionId, expiresAt, onClose }: Patien
       cancelled = true;
       clearInterval(interval);
     };
-  }, [sessionId]);
+  }, [sessionId, loadClinicalBundle]);
 
-  // Live 1-second countdown timer; locks immediately on 00:00
   useEffect(() => {
     const expiryMs = new Date(record?.session.expiresAt ?? expiresAt).getTime();
     const tick = () => {
@@ -99,9 +118,17 @@ export function PatientRecordView({ uid, sessionId, expiresAt, onClose }: Patien
     }
   };
 
-  // Until Phase 3 moves history/locker/prescriptions into Postgres, pair the verified Supabase patient
-  // identity with matching local demo records when available.
-  const demoFallback = useMemo(() => resolveDemoPatient(uid, store), [uid, store]);
+  const openDocument = async (doc: LockerDocument) => {
+    const res = await getDoctorDocumentSignedUrlFn({
+      data: { sessionId, documentId: doc.id, download: true },
+    });
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    window.open(res.url, "_blank", "noopener,noreferrer");
+  };
+
   const mergedProfile: PatientProfile | null = useMemo(() => {
     if (!record) return null;
     return {
@@ -116,16 +143,6 @@ export function PatientRecordView({ uid, sessionId, expiresAt, onClose }: Patien
       emergencyContact: record.patient.emergencyContact ?? "",
     };
   }, [record]);
-
-  const history = demoFallback?.history ?? {
-    allergies: [],
-    conditions: [],
-    medications: [],
-    surgeries: [],
-    family: [],
-  };
-  const documents = demoFallback?.documents ?? [];
-  const prescriptions = demoFallback?.prescriptions ?? [];
 
   const summaryItems = useMemo(() => {
     if (!mergedProfile) return [];
@@ -220,8 +237,12 @@ export function PatientRecordView({ uid, sessionId, expiresAt, onClose }: Patien
         </div>
       </Panel>
 
-      <Panel title="Write Prescription">
-        <PrescriptionForm patientUid={mergedProfile.uid} patientName={mergedProfile.name} />
+      <Panel title="Write Consultation & Prescription">
+        <PrescriptionForm
+          sessionId={sessionId}
+          patientName={mergedProfile.name}
+          onSaved={loadClinicalBundle}
+        />
       </Panel>
 
       <div>
@@ -252,13 +273,12 @@ export function PatientRecordView({ uid, sessionId, expiresAt, onClose }: Patien
           </DialogHeader>
 
           <DemoNotice>
-            Demo only. This AI Health Summary is generated from recorded data using simple rules, not a real AI
-            service or medical diagnosis.
+            Rule-based summary generated from the patient's live Supabase records. It is not a real AI diagnosis.
           </DemoNotice>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              {showFullHistory ? "Complete recorded history & documents" : "Summarised overview"}
+              {showFullHistory ? "Complete recorded history, consultations & documents" : "Summarised overview"}
             </p>
             <Button
               type="button"
@@ -316,9 +336,34 @@ export function PatientRecordView({ uid, sessionId, expiresAt, onClose }: Patien
                           <FileText className="size-4 shrink-0 text-primary" />
                           <span className="truncate font-medium">{doc.name}</span>
                         </span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {doc.category} · {formatDate(doc.uploadedAt)} · {formatBytes(doc.sizeBytes)}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="text-xs text-muted-foreground">
+                            {doc.category} · {formatDate(doc.uploadedAt)} · {formatBytes(doc.sizeBytes)}
+                          </span>
+                          <Button type="button" variant="outline" size="sm" onClick={() => void openDocument(doc)}>
+                            <Download className="size-3.5" />
+                            Open
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-border p-3.5">
+                <h3 className="text-sm font-semibold">Previous consultations ({consultations.length})</h3>
+                {consultations.length === 0 ? (
+                  <p className="mt-1.5 text-xs text-muted-foreground">No consultations recorded.</p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-border">
+                    {consultations.map((c) => (
+                      <li key={c.id} className="py-2 text-sm first:pt-0 last:pb-0">
+                        <p className="font-medium">{c.diagnosis}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {c.visitDate} · {c.doctorName} ({c.clinicName})
+                          {c.clinicalNotes ? ` — ${c.clinicalNotes}` : ""}
+                        </p>
                       </li>
                     ))}
                   </ul>
