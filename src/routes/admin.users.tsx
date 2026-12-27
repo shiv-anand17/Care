@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Loader2, ShieldAlert, UserCheck } from "lucide-react";
+import { AlertCircle, Loader2, RefreshCw, ShieldAlert, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Panel, StatusBadge } from "@/components/dashboard/parts";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +32,7 @@ function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [currentAdminId, setCurrentAdminId] = useState("");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<"all" | "patient" | "doctor" | "admin">("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "suspended">("all");
   const [query, setQuery] = useState("");
@@ -38,10 +40,13 @@ function AdminUsersPage() {
   const [updating, setUpdating] = useState(false);
 
   const load = useCallback(async () => {
+    setError(null);
     try {
       const res = await getAdminUsersFn();
       setCurrentAdminId(res.currentAdminId);
       setUsers(res.users);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load registered accounts.");
     } finally {
       setLoading(false);
     }
@@ -131,6 +136,18 @@ function AdminUsersPage() {
             Loading accounts…
           </div>
         </Panel>
+      ) : error ? (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" />
+          <AlertTitle>Unable to load users</AlertTitle>
+          <AlertDescription className="mt-2 flex flex-wrap items-center justify-between gap-3">
+            <span>{error}</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
+              <RefreshCw className="size-4" />
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
       ) : filtered.length === 0 ? (
         <Panel>
           <p className="text-sm text-muted-foreground">No accounts match your current filters.</p>

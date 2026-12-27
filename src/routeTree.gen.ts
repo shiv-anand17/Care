@@ -16,6 +16,7 @@ import { Route as DoctorRouteImport } from './routes/doctor'
 import { Route as PatientRouteImport } from './routes/patient'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAppointmentsRouteImport } from './routes/admin.appointments'
+import { Route as AdminDoctorsRouteImport } from './routes/admin.doctors'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminLoginRouteImport } from './routes/admin_.login'
 import { Route as DoctorIndexRouteImport } from './routes/doctor.index'
@@ -69,6 +70,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminAppointmentsRoute = AdminAppointmentsRouteImport.update({
   id: '/appointments',
   path: '/appointments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDoctorsRoute = AdminDoctorsRouteImport.update({
+  id: '/doctors',
+  path: '/doctors',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminUsersRoute = AdminUsersRouteImport.update({
@@ -174,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/doctor': typeof DoctorRouteWithChildren
   '/patient': typeof PatientRouteWithChildren
   '/admin/appointments': typeof AdminAppointmentsRoute
+  '/admin/doctors': typeof AdminDoctorsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/login': typeof AdminLoginRoute
   '/doctor/appointments': typeof DoctorAppointmentsRoute
@@ -199,6 +206,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/admin/appointments': typeof AdminAppointmentsRoute
+  '/admin/doctors': typeof AdminDoctorsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/login': typeof AdminLoginRoute
   '/doctor/appointments': typeof DoctorAppointmentsRoute
@@ -228,6 +236,7 @@ export interface FileRoutesById {
   '/doctor': typeof DoctorRouteWithChildren
   '/patient': typeof PatientRouteWithChildren
   '/admin/appointments': typeof AdminAppointmentsRoute
+  '/admin/doctors': typeof AdminDoctorsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin_/login': typeof AdminLoginRoute
   '/doctor/appointments': typeof DoctorAppointmentsRoute
@@ -258,6 +267,7 @@ export interface FileRouteTypes {
     | '/doctor'
     | '/patient'
     | '/admin/appointments'
+    | '/admin/doctors'
     | '/admin/users'
     | '/admin/login'
     | '/doctor/appointments'
@@ -283,6 +293,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/admin/appointments'
+    | '/admin/doctors'
     | '/admin/users'
     | '/admin/login'
     | '/doctor/appointments'
@@ -311,6 +322,7 @@ export interface FileRouteTypes {
     | '/doctor'
     | '/patient'
     | '/admin/appointments'
+    | '/admin/doctors'
     | '/admin/users'
     | '/admin_/login'
     | '/doctor/appointments'
@@ -391,6 +403,13 @@ declare module '@tanstack/react-router' {
       path: '/appointments'
       fullPath: '/admin/appointments'
       preLoaderRoute: typeof AdminAppointmentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/doctors': {
+      id: '/admin/doctors'
+      path: '/doctors'
+      fullPath: '/admin/doctors'
+      preLoaderRoute: typeof AdminDoctorsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/users': {
@@ -531,12 +550,14 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteChildren {
   AdminAppointmentsRoute: typeof AdminAppointmentsRoute
+  AdminDoctorsRoute: typeof AdminDoctorsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAppointmentsRoute: AdminAppointmentsRoute,
+  AdminDoctorsRoute: AdminDoctorsRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminIndexRoute: AdminIndexRoute,
 }

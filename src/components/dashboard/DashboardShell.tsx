@@ -15,6 +15,7 @@ type DashboardShellProps = {
   userDetail: string;
   initials: string;
   items: NavItem[];
+  topBar?: ReactNode;
   children: ReactNode;
 };
 
@@ -23,7 +24,7 @@ const itemClass =
 const activeClass =
   "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium bg-primary text-primary-foreground shadow-soft";
 
-export function DashboardShell({ roleLabel, userName, userDetail, initials, items, children }: DashboardShellProps) {
+export function DashboardShell({ roleLabel, userName, userDetail, initials, items, topBar, children }: DashboardShellProps) {
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const navigate = useNavigate();
@@ -121,6 +122,7 @@ export function DashboardShell({ roleLabel, userName, userDetail, initials, item
           </Sheet>
         </header>
 
+        {topBar}
         <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">{children}</main>
       </div>
     </div>

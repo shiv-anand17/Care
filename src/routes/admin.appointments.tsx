@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarCheck, Clock, Loader2, MapPin, XCircle } from "lucide-react";
+import { AlertCircle, CalendarCheck, Clock, Loader2, MapPin, RefreshCw, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Panel, StatusBadge } from "@/components/dashboard/parts";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,15 +32,20 @@ export const Route = createFileRoute("/admin/appointments")({
 function AdminAppointmentsPage() {
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "upcoming" | "completed" | "cancelled">("all");
   const [dateFilter, setDateFilter] = useState("");
   const [cancelling, setCancelling] = useState<AppointmentItem | null>(null);
   const [working, setWorking] = useState(false);
 
   const load = useCallback(async () => {
+    setError(null);
     try {
       const rows = await getAdminAppointmentsFn();
       setAppointments(rows);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load appointments.");
     } finally {
       setLoading(false);
     }
@@ -66,9 +72,18 @@ function AdminAppointmentsPage() {
     }
   };
 
+  const term = query.trim().toLowerCase();
   const filtered = appointments.filter((a) => {
     if (statusFilter !== "all" && a.status !== statusFilter) return false;
     if (dateFilter && a.dateIso !== dateFilter) return false;
+    if (
+      term &&
+      !`${a.patientName ?? ""} ${a.patientUid ?? ""} ${a.doctorName} ${a.specialization}`
+        .toLowerCase()
+        .includes(term)
+    ) {
+      return false;
+    }
     return true;
   });
 
@@ -79,7 +94,15 @@ function AdminAppointmentsPage() {
         description="Monitor platform-wide appointments and cancel upcoming bookings if required."
       />
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-[200px_200px_auto]">
+      <div className="mb-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_180px_auto]">
+        <Input
+          type="search"
+          aria-label="Search appointments"
+          placeholder="Search patient, UID, doctor, or specialization"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="h-11 bg-card"
+        />
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
           <SelectTrigger aria-label="Filter by status" className="h-11 w-full bg-card">
             <SelectValue />
@@ -112,6 +135,18 @@ function AdminAppointmentsPage() {
             Loading appointments…
           </div>
         </Panel>
+      ) : error ? (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" />
+          <AlertTitle>Unable to load appointments</AlertTitle>
+          <AlertDescription className="mt-2 flex flex-wrap items-center justify-between gap-3">
+            <span>{error}</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
+              <RefreshCw className="size-4" />
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
       ) : filtered.length === 0 ? (
         <Panel>
           <p className="text-sm text-muted-foreground">No appointments match your filters.</p>
