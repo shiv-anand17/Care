@@ -1,5 +1,3 @@
-# Care
-
 # Care – Digital Healthcare Platform
 
 **Your health records, always with you.**
