@@ -48,7 +48,9 @@ export function Privacy() {
               key={title}
               className="rounded-2xl border border-border bg-card p-5 shadow-soft transition-colors duration-300 hover:border-primary/30"
             >
-              <Icon className="size-6 text-primary" />
+              <span className="flex size-10 items-center justify-center rounded-full bg-accent text-primary">
+                <Icon className="size-5" />
+              </span>
               <h3 className="mt-4 text-base font-semibold">{title}</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{text}</p>
             </li>

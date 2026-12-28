@@ -39,7 +39,7 @@ export function HowItWorks() {
               key={title}
               className="relative rounded-2xl border border-border bg-card p-6 shadow-soft transition-shadow duration-300 hover:shadow-lift"
             >
-              <span className="font-display text-4xl font-bold text-accent">0{index + 1}</span>
+              <span className="font-display text-4xl font-bold text-primary">0{index + 1}</span>
               <span className="absolute right-6 top-6 flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground">
                 <Icon className="size-5" />
               </span>

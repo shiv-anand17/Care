@@ -47,9 +47,9 @@ export function Features() {
           {features.map(({ icon: Icon, title, text }) => (
             <article
               key={title}
-              className="group rounded-2xl border border-border bg-card p-6 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-lift"
+              className="rounded-2xl border border-border/80 bg-card/80 p-6"
             >
-              <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-accent-foreground transition-colors duration-300 group-hover:bg-primary group-hover:text-primary-foreground">
+              <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-accent-foreground">
                 <Icon className="size-6" />
               </span>
               <h3 className="mt-5 text-lg font-semibold">{title}</h3>

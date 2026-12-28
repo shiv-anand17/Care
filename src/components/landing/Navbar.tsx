@@ -39,7 +39,7 @@ export function Navbar() {
               Patient Login
             </Link>
           </Button>
-          <Button asChild variant="outline">
+          <Button asChild variant="ghost">
             <Link to="/auth" search={{ role: "doctor", mode: "login" }}>
               Doctor Login
             </Link>

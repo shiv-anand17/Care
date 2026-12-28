@@ -15,7 +15,11 @@ export function CtaBanner() {
               with your full history ready.
             </p>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <Button asChild size="lg" variant="secondary" className="h-12 px-6 text-base">
+              <Button
+                asChild
+                size="lg"
+                className="h-12 bg-primary-foreground px-6 text-base text-primary hover:bg-primary-foreground/90"
+              >
                 <Link to="/auth" search={{ role: "patient", mode: "signup" }}>
                   Get Started
                 </Link>
@@ -23,8 +27,7 @@ export function CtaBanner() {
               <Button
                 asChild
                 size="lg"
-                variant="outline"
-                className="h-12 border-primary-foreground/40 bg-transparent px-6 text-base text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+                className="h-12 bg-primary-foreground px-6 text-base text-primary hover:bg-primary-foreground/90"
               >
                 <Link to="/auth" search={{ role: "doctor", mode: "signup" }}>
                   Register as a Doctor

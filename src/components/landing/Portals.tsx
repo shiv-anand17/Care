@@ -68,13 +68,13 @@ export function Portals() {
               </ul>
               <div className="mt-7 grid gap-3">
                 <Button asChild size="lg" className="h-11 w-full">
-                  <Link to="/auth" search={{ role, mode: "login" }}>
-                    {loginLabel} <ArrowRight className="size-4" />
+                  <Link to="/auth" search={{ role, mode: "signup" }}>
+                    {registerLabel} <ArrowRight className="size-4" />
                   </Link>
                 </Button>
                 <Button asChild size="lg" variant="outline" className="h-11 w-full">
-                  <Link to="/auth" search={{ role, mode: "signup" }}>
-                    {registerLabel}
+                  <Link to="/auth" search={{ role, mode: "login" }}>
+                    {loginLabel}
                   </Link>
                 </Button>
               </div>

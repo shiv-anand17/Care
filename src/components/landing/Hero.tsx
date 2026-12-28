@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, CalendarCheck, Heart, Pill, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
+import { ArrowRight, CalendarCheck, Heart, Pill, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { brand } from "@/lib/brand";
 
@@ -29,23 +29,14 @@ export function Hero() {
               <a href="#features">Explore Features</a>
             </Button>
           </div>
-          <p className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+          <p className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-muted-foreground">
             Already have an account?
             <Link
               to="/auth"
               search={{ role: "patient", mode: "login" }}
-              className="inline-flex items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline"
+              className="font-medium text-primary underline-offset-4 hover:underline"
             >
-              <UserRound className="size-4" />
-              Patient Login
-            </Link>
-            <Link
-              to="/auth"
-              search={{ role: "doctor", mode: "login" }}
-              className="inline-flex items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline"
-            >
-              <Stethoscope className="size-4" />
-              Doctor Login
+              Sign in
             </Link>
           </p>
         </div>
